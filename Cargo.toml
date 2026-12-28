@@ -1,0 +1,65 @@
+[package]
+name = "frpcert"
+version = "0.1.0"
+edition = "2024"
+description = "给 frpc 用的域名、证书与 HTTPS 代理管理面板"
+license = "MIT"
+publish = false
+
+[lib]
+name = "frpcert"
+path = "src/lib.rs"
+
+[[bin]]
+name = "frpcert"
+path = "src/main.rs"
+
+# Staging 签发 spike：验证 instant-acme + 阿里云 DNS-01 能真正签出证书
+[[bin]]
+name = "frpcert-spike"
+path = "src/bin/spike.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+argon2 = "0.6.0"
+async-trait = "0.1.92"
+axum = "0.8.9"
+base64 = "0.23.1"
+chrono = { version = "0.4.46", features = ["serde"] }
+clap = { version = "4.6.10", features = ["derive"] }
+dotenvy = "0.15.7"
+flate2 = "1.1.11"
+hickory-resolver = "0.26.4"
+hmac = "0.13.0"
+lzma-rs = "0.3.0"
+# instant-acme 默认特性带 aws-lc-rs（构建需要 cmake），这里改用 ring
+instant-acme = { version = "0.8.6", default-features = false, features = ["hyper-rustls", "ring"] }
+mime_guess = "2.0.5"
+rcgen = "0.14.12"
+# system-proxy：遵循 HTTP_PROXY / HTTPS_PROXY 等系统代理环境变量（带代理的服务器 / 本地联调需要）
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "json", "system-proxy"] }
+rust-embed = "8.14.0"
+# reqwest 0.13 的 rustls 特性绑定 aws-lc-rs（需要 cmake），这里用 rustls-no-provider + ring
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+tar = "0.4.47"
+thiserror = "2.0.24"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "process", "signal", "fs", "time", "sync", "io-util"] }
+toml = "1.2"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+uuid = { version = "1.30.0", features = ["v4"] }
+x509-parser = "0.18.1"
+ruzstd = "0.9.1"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tower = { version = "0.5.3", features = ["util"] }
+
+# 向 frpc 子进程发送 SIGTERM 做优雅停止
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

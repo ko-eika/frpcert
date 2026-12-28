@@ -1,0 +1,37 @@
+# ── FrpCert .gitignore ──────────────────────────────────────────────
+
+# 环境变量（.env.example 入库，其余 .env* 不入库）
+.env
+.env.*
+!.env.example
+
+# Rust 构建产物
+/target/
+
+# 前端依赖与构建产物（web/dist 由 npm run build 生成，后端用 rust-embed 嵌入）
+node_modules/
+web/dist/
+
+# 运行时数据（容器挂载 ./data → /data；本地 demo 数据）与签发 spike 输出
+/data/
+/.spike/
+
+# 日志
+*.log
+
+# ZCode / WorkBuddy 工具自身的工作区配置与记忆（与 FrpCert 无关）
+.zcode/
+.workbuddy/
+
+# 编辑器 / 系统文件
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# 临时文件与覆盖率
+tmp/
+*.tmp
+coverage/

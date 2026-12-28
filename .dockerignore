@@ -1,0 +1,21 @@
+# 构建产物与本地产物（镜像内会重新构建）
+target/
+web/node_modules/
+web/dist/
+.spike/
+data/
+
+# VCS / 工具
+.git/
+.gitignore
+.zcode/
+.DS_Store
+
+# 密钥与本地配置（不要打进镜像）
+.env
+.env.*
+!.env.example
+
+# 文档与计划（无需进构建上下文）
+*.md
+docs/

@@ -1,0 +1,100 @@
+# FrpCert 进度与交接
+
+> 更新：2026-12-28（文档重整：验证流水归档，进度只保留当前状态 / 已完成 / 已知限制 / 下一步；同日早前：nginx 托管版本管理、下载源、菜单调整、反代服务页间距优化，多 DNS 服务商、云平台证书同步、内置 Nginx、云凭证与检查间隔迁入系统设置、frpc 热重载、DNS-01 传播检查修复与首次真实 Let's Encrypt 签发）。
+>
+> 配套文档：[PLAN.md](./PLAN.md)（计划与架构）、[STANDARDS.md](./STANDARDS.md)（开发标准）、[PITFALLS.md](./PITFALLS.md)（踩坑）、[DEPLOY.md](./DEPLOY.md)（部署手册）、[README.md](../README.md)（使用说明）、[CONTRIBUTING.md](../CONTRIBUTING.md)（Git 规范）。
+>
+> 历史详细记录：2026-12-27 ~ 12-28 验证流水见 [archive/PROGRESS-2026-12.md](./archive/PROGRESS-2026-12.md)；2026-12-26 及之前见 [archive/PROGRESS-2026-12-26-full.md](./archive/PROGRESS-2026-12-26-full.md)。
+
+## 1. 当前状态
+
+- **代码状态**：v1 功能 + 阶段二增强 + 阶段三（多 DNS 服务商、云平台证书同步、云凭证与检查间隔迁入系统设置）+ 环境变量整理（移除 `FRPC_VERSION` / `FRP_DOWNLOAD_BASE` / `FRP_RELEASES_API`，镜像不再预装 frpc）+ frpc 热重载 + Webhook 通知与事件保留 + 内置 Nginx（HTTP 站点 / TCP 端口代理）+ nginx 托管版本管理（下载源 / 下载安装 / 切换）+ 菜单顺序与名称调整，已完成并在本地与 evo 实机验证。
+- **验证结果（2026-12-28）**：`cargo test --all-targets` **238 passed / 0 failed**（150 单元 + 28 API 集成 + 8 证书 + 8 云同步/部署 + 15 frpc 行为 + 15 frpc 版本 + 10 nginx 行为 + 4 nginx 版本管理）；`cargo clippy --all-targets` 0 告警；`cd web && npm run build`（`vue-tsc --noEmit && vite build`）通过。`cargo fmt --check` 与 CI 工作流尚未接入（见 PLAN §9 与规范化计划）。
+- **环境变量**：`.env` 只有 7 项——必需（`ADMIN_USER`、`ADMIN_PASSWORD`、`SESSION_SECRET`）+ 启动参数（`LISTEN_ADDR`、`DATA_DIR`、`BASE_PATH` 默认 `/frpcert`、`TZ`），顺序见 `.env.example`；其余配置全部在系统设置里，没有环境变量兜底。`frpc.version` 为空表示尚未选择版本，首次由用户在「穿透服务」页版本下拉里挑选并下载。
+- **分支与提交**：`master` 仅 1 条正式发布提交 `feat(v0.1.0): 初始正式版本` 并打附注标签 `v0.1.0`，`preview` 与其同点；原 22 条开发提交保留在本地备份分支 `history/dev-2026-12`（未推送）。仓库无 remote；Git 规范见 [CONTRIBUTING.md](../CONTRIBUTING.md)，提交人统一为 `KOEIKA <eika.xiao@outlook.com>`（历史提交作者已更正）。
+- **线上状态（evo）**：`http://192.168.1.8:8090/frpcert/`，容器 `frpcert` healthy，frpc `0.72.1` 与内置 nginx 托管版本 `1.30.9` 运行中；细节见 §3。
+- **真实签发（2026-12-27 19:44）**：evo 上用真实阿里云云解析 AK/SK 完成 `app.koeika.cn` 的 Let's Encrypt 生产环境 DNS-01 签发（TXT 自动增删、证书落盘、frpc 热重载新增代理成功）。**尚未验证**：续签（到期前调度器 / 手动续签）、腾讯云 DNSPod 真实流程、云平台证书同步（CDN/SLB/CDN/CLB 仍只有 Mock）、标准 `Dockerfile` 全量构建。
+
+## 2. 已完成功能
+
+| 模块 | 状态 | 关键位置 |
+|---|---|---|
+| 登录与会话（argon2id、HttpOnly 签名 Cookie、CSRF、限速） | ✅ | `src/auth.rs`、`src/api/auth.rs`、`web/src/views/Login.vue` |
+| 域名管理：增删改、启停、附加 SAN、Host 改写、自定义代理名 `proxy_name`、DNS 服务商 `dns_provider` | ✅ | `src/domains.rs`、`src/api/domains.rs`、`web/src/views/Domains.vue`、`migrations/0004_domain_proxy_name.sql`、`0005_dns_provider_and_deploy_targets.sql` |
+| 证书自动签发 / 续签（DNS-01；阿里云云解析与腾讯云 DNSPod，Mock 验证） | ✅ | `src/certs.rs`、`src/acme/*`（`DnsChallenge` trait、`alidns.rs`、`dnspod.rs`）、`src/tencent.rs`（TC3）、`tests/certs.rs`、`tests/deploy.rs` |
+| 证书同步目标：阿里云 CDN / SLB、腾讯云 CDN / CLB（签发 / 续签 / 上传成功后自动同步 + 手动同步 + 结果回写，Mock 验证） | ✅ | `src/deploy/*`、`src/api/deploy.rs`、`web/src/views/Domains.vue`、`migrations/0005_dns_provider_and_deploy_targets.sql`、`tests/deploy.rs`、`tests/api.rs` |
+| 自定义上传证书（PEM / 有效期 / SAN / 公私钥匹配，不自动续签） | ✅ | `src/acme/certfile.rs`、`PUT /api/domains/{id}/cert`、`migrations/0003_domain_cert_source.sql` |
+| frpc 配置渲染 / verify / 原子替换 / 回滚 / 进程守护 / 热重载（代理变化走 `frpc reload`，其余重启） | ✅ | `src/frpc.rs`、`tests/frpc.rs` |
+| 自定义代理（完整 `[[proxies]]` 块、冲突校验、CRUD） | ✅ | `src/custom_proxies.rs`、`src/api/frpc.rs`、`tests/api.rs`、`migrations/0002_custom_proxies.sql` |
+| frpc 客户端配置（`loginFailExit`、`user`、`transport.*`、`log.*`） | ✅ | `src/settings.rs`、`src/frpc.rs`、`web/src/views/Frpc.vue` |
+| `frpc.toml` 弹窗查看 / 编辑 / 反向解析同步 | ✅ | `src/frpc_config.rs`、`PUT /api/frpc/config`、`Frpc.vue` |
+| frpc 版本管理（多源回退、SHA-256、`frpc -v` 核对、自动安装、界面配置下载源；无 frp 相关环境变量，首次不预装由面板挑选下载） | ✅ | `src/frpc_versions.rs`、`tests/frpc_versions.rs`、`FrpcVersionSelect.vue` |
+| 穿透服务页「代理配置」：自动生成 + 自定义同一列表，标签与类型同排，启停同步域名记录 | ✅ | `web/src/views/Frpc.vue`、`PUT /api/domains/{id}/enabled` |
+| 系统设置页：云平台 API 凭证（只写不读、保存后热生效）、启动配置（.env，只读）、ACME / 续签 / 检查间隔策略 | ✅ | `web/src/views/Settings.vue`、`src/settings.rs`、`src/api/settings.rs` |
+| 日志列表（筛选、`before_id` 分页）、使用帮助页 | ✅ | `web/src/views/Events.vue`、`web/src/views/Help.vue` |
+| Webhook 通知（企业微信 / 钉钉 / 飞书群机器人 + 通用 JSON，错误事件 / 签发成功 / 到期提醒；地址只写不读；测试通知接口）与事件保留清理（默认 90 天） | ✅（Mock 验证） | `src/notify.rs`、`src/events.rs`、`src/api/notify.rs`、`src/api/settings.rs`、`src/certs.rs`、`web/src/views/Settings.vue` |
+| 内置 Nginx（可选开启，默认关闭）：HTTP 站点按域名 + 路径反代（去前缀 / WebSocket / Host 覆写）、TCP 端口代理（stream 模块）、`nginx -t` 校验 + 原子替换 + SIGHUP 平滑重载 + 失败回滚、进程守护与自动重启、nginx.conf 只读预览、三类日志 | ✅（本地假脚本行为测试 + evo 真实 nginx 验证） | `src/nginx.rs`、`src/api/nginx.rs`、`migrations/0006_nginx.sql`、`tests/nginx.rs`、`web/src/views/Nginx.vue` |
+| nginx 托管版本与下载源：nginx.org 官方 Ubuntu 包目录（稳定版 / 主线版预设，可多条按序回退）、实时版本列表、下载 `.deb`（支持 `data.tar.zst` / `.xz` / `.gz` / `.tar`）解出二进制并用 `nginx -v` 核对版本后安装到 `<DATA_DIR>/nginx/versions/<版本>/nginx`、版本下拉切换 / 删除 / 系统 nginx 回退、内建 stream 模块判断（`nginx -V` 含独立 `--with-stream` 时不写 `load_module`）、切换失败自动回滚 | ✅（本地单测 + 集成测试 + evo 真实下载 / 切换 1.30.9 验证） | `src/nginx_versions.rs`、`src/api/nginx.rs`、`web/src/components/NginxVersionSelect.vue`、`tests/nginx_versions.rs` |
+| 子路径部署 `BASE_PATH` | ✅ | `src/config.rs`、`src/api/mod.rs` |
+| 部署：直接运行镜像（`deploy.sh`，不用 docker compose） | ✅ | `deploy.sh`、`Dockerfile`、[DEPLOY.md](./DEPLOY.md) |
+
+## 3. 部署现状（evo）
+
+| 项 | 值 |
+|---|---|
+| 宿主机 | evo `192.168.1.8`，面板 `http://192.168.1.8:8090/frpcert/` |
+| 部署目录 | `/vol1/1000/docker/frpcert`：`image/`（构建上下文）、`data/`（持久化数据）、`.env`（0600）、`deploy.sh`（构建 + `docker run --env-file` 启动；原 `docker-compose.yml` 已移除） |
+| 镜像 | `frpcert:latest`（基于宿主已有的 `ubuntu:latest`，含 `frpcert` 二进制、CA 证书、时区文件、`nginx` + `libnginx-mod-stream`；不预装 frpc，`ENTRYPOINT ["/usr/local/bin/frpcert"]` `CMD ["serve"]`） |
+| 运行方式 | `docker run` 直接启动（`--network host`，`./data:/data`，健康检查 `frpcert healthcheck`），不使用 docker compose |
+| 运行时数据 | `data/app.db`、`data/certs/`、`data/acme/account-{staging,prod}.json`、`data/frpc.toml(.bak)`、`data/frpc/versions/`、`data/nginx/nginx.conf(.bak)`、`data/nginx/logs/`、`data/nginx/tmp/`、`data/nginx/versions/<x.y.z>/nginx`（托管 nginx 版本） |
+| 内置 nginx | 已启用，当前使用**托管版本 nginx 1.30.9**（`/data/nginx/versions/1.30.9/nginx`，从 nginx.org 官方包下载）：HTTP `127.0.0.1:8443`（frpc 的 `https2http` 后端，站点 `app.koeika.cn`：`/frpcert` → `http://127.0.0.1:8090`），TCP `0.0.0.0:8389` → `192.168.1.5:3389`（`EVO-WIN-RDP`）；`nginx.conf` 无 `load_module`（官方包内建 stream）。旧独立 `nginx` 容器已停止（`restart=no`），配置目录 `/vol1/1000/docker/nginx` 保留；系统自带 nginx 1.28.3 仍在镜像内可随时在版本下拉切回 |
+| 面板内数据 | 2 个域名：`www.koeika.cn`（代理名 `evo`，自定义上传证书）、`app.koeika.cn`（代理名 `web-2`，阿里云云解析自动签发，Let's Encrypt 生产证书有效期至 2027-03-27）；另 4 个自定义代理（`evo.ssh` / `evo.sni` / `evo.terraria` / `evo.mc`），合计 6 个代理写入 `/data/frpc.toml` |
+
+**2026-12-27 清理内容**：删除 evo 上不再需要的源码副本 `/vol1/1000/docker/frpcert/app/`；删除 `image/frpcert.bak-*` 历史二进制（5 个）；删除 `frpcert:prev-*` 旧镜像标签（5 个）；删除 `/tmp` 下部署临时日志与临时 cookie 文件；同步移除远端 `docker-compose.yml` 中关于 `./app` 的过时注释。清理后 `image/` 约 37MB、`data/` 约 33MB。
+
+## 4. 已知限制 / 待确认
+
+1. **真实 API 验证进度**：阿里云云解析 DNS-01 的**真实生产签发**已跑通（`app.koeika.cn`，2026-12-27）；**尚未验证**：续签（到期前调度器 / 手动续签）、腾讯云 DNSPod 真实流程、云平台证书同步（阿里云 CDN/SLB、腾讯云 CDN/CLB，仍只有本地 Mock 服务测试；`app.koeika.cn` 的阿里云 CDN 目标实测返回 `InvalidDomain.NotFound：The domain [app.koeika.cn] does not belong to you.`，需确认该域名是否已添加到当前阿里云账号的 CDN）。
+2. **云平台凭证**：阿里云 AK/SK 已配置在 evo 系统设置（只写不读，面板不显示）；腾讯云尚未配置。`app.koeika.cn` 实际签发时 DNS 记录在阿里云权威节点上约 1 分 45 秒后才在本地查询中全部变为新值（旧值 TTL 600 残留），期间界面显示「签发中」属正常。
+3. **旧 frpc 收尾**：2026-12-27 17:13 复查：evo 的 `docker ps -a` 与主机进程里已无旧 frpc（仅 `frpcert` 容器及其子进程 `/data/frpc/versions/0.72.1/frpc`）；面板内代理均由 FrpCert 管理。旧配置目录 `/vol1/1000/docker/frpc`（`data/frpc.toml`、`data/frps.toml`、`docker-compose.yml`、`Dockerfile`、`install_frpc.sh`）仍在，是否归档/删除待用户确认。
+4. **frpc 版本**：托管版本为 `0.72.1`（由面板下载安装）；镜像不再预置任何 frpc 版本。若清空数据库或全新部署，首次启动需要到「穿透服务」页版本下拉里挑选版本并「安装并使用」（或选好后应用/重启自动下载安装）；此时 `apply` 会提示「尚未选择 frpc 版本」。
+5. **热重载范围**：仅代理 / 域名增删改走 `frpc reload`（不重启进程）；客户端通用配置（frps 地址 / token / transport / log 等）变化、证书内容变化（续签 / 重新上传，需要 `https2http` 插件重新加载证书）、切换 frpc 版本仍会重启 frpc（短暂断流）。热重载依赖 `frpc.toml` 中自动生成的 `webServer.*`（仅 127.0.0.1，端口存 `frpc.admin_port`，密码由 `SESSION_SECRET` 派生）；若 `SESSION_SECRET` 变更，下次重启后新密码才生效（重启前 `reload` 会失败并自动回退为重启）。
+6. **内置 Nginx 迁移说明**：旧独立 `nginx` 容器的 `sni.conf` 实际只监听 `8443` 并默认转发到 `192.168.1.5:3389`（HTTP 一直由 frpc 直连 `127.0.0.1:80`，`conf.d` 只有默认站点备份）。已迁移为：启用内置 nginx、两个域名站点 `/ → http://127.0.0.1:80`、TCP 代理 `rdp` `0.0.0.0:8443 → 192.168.1.5:3389`。**回滚**：先在「反代服务」停用 nginx（或 `PUT /api/nginx/enabled {enabled:false}`，frpc 会恢复两域名直连 `127.0.0.1:80`），再 `docker update --restart=always nginx && docker start nginx` 恢复旧容器。若 RDP 主机不是 `192.168.1.5`，在页面改 `rdp` 的上游即可（旧配置里的 `vnc` / `terraria` / `minecraft` upstream 未迁移）。另注意 8443 现在由 `frpcert` 容器内 nginx 监听（host 网络），不要再同时启动旧 `nginx` 容器。
+7. **标准 `Dockerfile` 未在 Docker 环境完整构建**：evo 使用本机 macOS 交叉编译 `x86_64-unknown-linux-musl` 二进制 + 轻量 `image/Dockerfile`（`FROM ubuntu:latest`），该方案已验证可运行。
+8. **未验证项（近期）**：未在浏览器里实际点击「选用」切换 nginx 版本（通过 API 切换验证）；未实际下载主线版或 arm64 包；`xz` / `gz` 压缩的真实包只由单测合成包覆盖，真实包只验证了 zst。
+
+## 5. 下一步计划
+
+按优先级（与 PLAN §9 一致）：
+
+1. 继续验证 `app.koeika.cn` 的 HTTPS 端到端访问与手动续签；如需验证腾讯云 DNSPod，在系统设置填腾讯云凭证并用托管在 DNSPod 的测试域名跑一次。
+2. 在测试域名上新增同步目标（阿里云 CDN / SLB、腾讯云 CDN / CLB），验证签发 / 续签 / 上传后自动同步、失败提示与手动同步（目前仅 Mock 验证）。
+3. 确认后清理/归档旧 frpc 配置目录 `/vol1/1000/docker/frpc`（旧进程与容器已停用，仅剩旧配置备份）。
+4. 工程规范化：接入 CI（fmt / clippy / test / 前端构建）、补齐 `docs/STANDARDS.md` 与 `docs/PITFALLS.md`（已完成文档侧，2026-12-28）、按 CONTRIBUTING 首次以 `vX.Y.Z` 转正（见 evo-app `plans/05-normalization-plan.md`）。
+5. 可选增强：更多 DNS 服务商与同步目标类型、真实群机器人 Webhook 验证。
+
+## 6. 常见坑与约定
+
+只保留最常用摘要，完整列表见 [PITFALLS.md](./PITFALLS.md)：
+
+- 构建顺序：先 `cd web && npm run build`，再 `cargo build`（后端用 `rust-embed` 嵌入 `web/dist`）；debug 二进制运行时从磁盘读 `web/dist`，前端改完不必重编 Rust。
+- 所有 frpc 从 `<DATA_DIR>/frpc/versions/<x.y.z>/frpc` 运行，无 `FRPC_BIN` 与 frp 相关环境变量；`frpc.version` 为空表示尚未选择版本。
+- SQL 必须为 `&'static str` 或 `QueryBuilder`（sqlx 0.9 限制）。
+- 新增路由需登录 + CSRF；任何响应 / 事件 / 日志不得回显 token 或私钥。
+- 下载 frpc / 创建 reqwest 客户端前必须 `crate::init_crypto()` 安装 ring provider。
+
+## 7. 交接 / 复验命令
+
+```bash
+# 在仓库根目录（frpcert）
+cd web && npm run build && cd ..          # 前端类型检查 + 构建
+cargo test --all-targets                  # 238 个测试
+cargo clippy --all-targets                # 0 告警
+
+# 交叉编译 Linux 二进制（macOS → x86_64-unknown-linux-musl），见 DEPLOY.md
+# 部署到 evo 后：
+curl -fsS http://192.168.1.8:8090/api/healthz
+ssh/MeatShell: docker ps --filter name=frpcert; /vol1/1000/docker/frpcert/deploy.sh（重建容器；顺序固定）
+```
+
+本地数据目录 `data/` 属于开发测试数据，已被 `.gitignore` 忽略；不要把 `.env`、`data/`、私钥提交到 git。

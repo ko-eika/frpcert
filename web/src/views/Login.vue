@@ -1,0 +1,158 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  NButton,
+  NCard,
+  NEl,
+  NForm,
+  NFormItem,
+  NInput,
+  useMessage,
+} from 'naive-ui'
+import { errorMessage } from '../api/http'
+import { useAuthStore } from '../stores/auth'
+
+const auth = useAuthStore()
+const router = useRouter()
+const route = useRoute()
+const message = useMessage()
+
+const form = reactive({ username: 'admin', password: '' })
+const loading = ref(false)
+
+async function submit() {
+  if (loading.value) return
+  if (!form.username.trim() || !form.password) {
+    message.warning('请输入用户名和密码')
+    return
+  }
+  loading.value = true
+  try {
+    await auth.login(form.username.trim(), form.password)
+    message.success('登录成功')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    await router.replace(redirect)
+  } catch (error) {
+    message.error(errorMessage(error, '登录失败'))
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<template>
+  <n-el class="login-page">
+    <n-el class="login-box">
+      <n-el class="login-brand">
+        <n-el class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="brand-svg">
+            <path d="M12 3l7 3v5c0 4.4-2.9 8.3-7 9.5C7.9 19.3 5 15.4 5 11V6l7-3z" />
+            <path d="M9.2 12.2l2 2 3.8-4" />
+          </svg>
+        </n-el>
+        <n-el class="brand-name">FrpCert</n-el>
+        <n-el class="brand-tag">域名 · 证书 · HTTPS 隧道管理</n-el>
+      </n-el>
+
+      <n-card class="login-card" :bordered="false">
+        <n-form label-placement="top" @submit.prevent="submit">
+          <n-form-item label="用户名">
+            <n-input
+              v-model:value="form.username"
+              placeholder="admin"
+              autocomplete="username"
+              :input-props="{ autocapitalize: 'off', autocorrect: 'off' }"
+            />
+          </n-form-item>
+          <n-form-item label="密码">
+            <n-input
+              v-model:value="form.password"
+              type="password"
+              show-password-on="click"
+              placeholder="管理员密码"
+              autocomplete="current-password"
+            />
+          </n-form-item>
+          <n-button type="primary" block attr-type="submit" :loading="loading" style="margin-top: 4px">
+            登录
+          </n-button>
+        </n-form>
+      </n-card>
+
+      <n-el class="login-foot">FrpCert 管理面板</n-el>
+    </n-el>
+  </n-el>
+</template>
+
+<style scoped>
+.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(900px 480px at 50% -10%, rgba(24, 160, 88, 0.14) 0%, transparent 70%),
+    #f4f6f9;
+}
+
+.login-box {
+  width: 380px;
+  max-width: 100%;
+}
+
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.brand-logo {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #22b573 0%, #16834b 100%);
+  box-shadow: 0 8px 20px rgba(24, 160, 88, 0.28);
+}
+
+.brand-svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.brand-name {
+  margin-top: 12px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #1f2329;
+}
+
+.brand-tag {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #86909c;
+}
+
+.login-card {
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+}
+
+.login-foot {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 12px;
+  color: #a0a8b3;
+}
+</style>

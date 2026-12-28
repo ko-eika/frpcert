@@ -1,0 +1,349 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import {
+  NAlert,
+  NButton,
+  NCard,
+  NEl,
+  NEmpty,
+  NGi,
+  NGrid,
+  NList,
+  NListItem,
+  NTag,
+  NText,
+} from 'naive-ui'
+import { errorMessage, http } from '../api/http'
+import InfoTip from '../components/InfoTip.vue'
+
+interface OverviewEvent {
+  id: number
+  domain_id: number | null
+  level: string
+  message: string
+  created_at: string
+}
+
+interface OverviewData {
+  version: string
+  frpc: {
+    installed: boolean
+    running: boolean
+    version: string | null
+    message: string
+    last_apply: { ok: boolean; at: string; message: string } | null
+  }
+  domains: { total: number; enabled: number; expiring: number; expired: number; error: number }
+  recent_events: OverviewEvent[]
+  server_time: string
+}
+
+const router = useRouter()
+const data = ref<OverviewData | null>(null)
+const loadError = ref('')
+let timer: number | undefined
+
+async function refresh() {
+  try {
+    const response = await http.get<OverviewData>('/overview')
+    data.value = response.data
+    loadError.value = ''
+  } catch (error) {
+    loadError.value = errorMessage(error, '加载首页数据失败')
+  }
+}
+
+function eventTagType(level: string): 'default' | 'info' | 'warning' | 'error' {
+  if (level === 'error') return 'error'
+  if (level === 'warn') return 'warning'
+  if (level === 'info') return 'info'
+  return 'default'
+}
+
+function eventLevelLabel(level: string): string {
+  if (level === 'error') return '错误'
+  if (level === 'warn') return '警告'
+  if (level === 'info') return '信息'
+  return level
+}
+
+function formatTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  )
+}
+
+const hasNoDomains = computed(() => data.value !== null && data.value.domains.total === 0)
+
+const stats = computed(() => {
+  const overview = data.value
+  return [
+    {
+      key: 'frpc',
+      label: 'frpc 进程',
+      value: overview ? (overview.frpc.running ? '运行中' : '未运行') : '—',
+      hint: overview
+        ? overview.frpc.running
+          ? `frpc ${overview.frpc.version ?? '版本未知'}${overview.frpc.last_apply ? `\n最近应用：${formatTime(overview.frpc.last_apply.at)}` : ''}`
+          : overview.frpc.message
+        : '',
+      tone: overview ? (overview.frpc.running ? 'ok' : 'warn') : 'muted',
+      to: { name: 'frpc' },
+      link: '穿透服务',
+    },
+    {
+      key: 'domains',
+      label: '已启用域名',
+      value: overview ? `${overview.domains.enabled} / ${overview.domains.total}` : '—',
+      hint: overview ? `已启用 / 总数（共 ${overview.domains.total} 个域名）` : '',
+      tone: 'brand',
+      to: { name: 'domains' },
+      link: '域名管理',
+    },
+    {
+      key: 'expiring',
+      label: '即将过期',
+      value: overview ? String(overview.domains.expiring) : '—',
+      hint: '证书剩余天数已进入「系统设置 → 提前续签天数」的阈值，到期前会自动续签',
+      tone: overview && overview.domains.expiring > 0 ? 'warn' : 'muted',
+      to: { name: 'domains' },
+      link: '查看域名',
+    },
+    {
+      key: 'error',
+      label: '异常证书',
+      value: overview ? String(overview.domains.error) : '—',
+      hint: overview
+        ? overview.domains.expired > 0
+          ? `其中 ${overview.domains.expired} 个已过期`
+          : '签发失败或状态异常，可在「域名管理」查看具体错误'
+        : '',
+      tone: overview && overview.domains.error > 0 ? 'danger' : 'muted',
+      to: { name: 'domains' },
+      link: '查看域名',
+    },
+  ]
+})
+
+onMounted(() => {
+  void refresh()
+  timer = window.setInterval(() => void refresh(), 10000)
+})
+
+onUnmounted(() => {
+  if (timer !== undefined) window.clearInterval(timer)
+})
+</script>
+
+<template>
+  <n-el class="page">
+    <n-alert v-if="loadError" type="error" :title="loadError" />
+
+    <n-alert v-if="hasNoDomains" type="info" :bordered="false">
+      <template #header>还没有域名</template>
+      <n-el class="onboarding">
+        <n-el tag="p" class="onboarding-text">
+          先到「穿透服务」确认 frpc 可用并填写 frps 连接，再到「域名管理」添加第一个域名；FrpCert
+          会自动申请证书并接管 frpc 配置。
+        </n-el>
+        <n-el class="onboarding-actions">
+          <n-button size="small" type="primary" secondary @click="router.push({ name: 'frpc' })">
+            去穿透服务
+          </n-button>
+          <n-button size="small" secondary @click="router.push({ name: 'domains' })">
+            添加域名
+          </n-button>
+        </n-el>
+      </n-el>
+    </n-alert>
+
+    <n-grid :cols="4" :x-gap="16" :y-gap="16" responsive="screen" item-responsive>
+      <n-gi v-for="stat in stats" :key="stat.key" span="4 s:2 m:1">
+        <n-card :bordered="false" class="stat-card" :class="`tone-${stat.tone}`">
+          <n-el class="stat-head">
+            <n-el tag="span" class="stat-label">
+              {{ stat.label }}
+              <InfoTip v-if="stat.hint" :text="stat.hint" />
+            </n-el>
+            <RouterLink class="stat-link" :to="stat.to">{{ stat.link }}</RouterLink>
+          </n-el>
+          <n-el class="stat-value">{{ stat.value }}</n-el>
+        </n-card>
+      </n-gi>
+    </n-grid>
+
+    <n-card title="最近事件">
+      <template #header-extra>
+        <n-el class="card-actions">
+          <InfoTip
+            v-if="data"
+            :text="`每 10 秒自动刷新\n服务器时间 ${formatTime(data.server_time)}`"
+          />
+          <RouterLink class="card-link" :to="{ name: 'events' }">全部日志 →</RouterLink>
+        </n-el>
+      </template>
+      <n-empty
+        v-if="data !== null && data.recent_events.length === 0"
+        description="暂无事件，配置变更与证书操作会记录在这里"
+      />
+      <n-list v-else-if="data !== null" hoverable class="event-list">
+        <n-list-item v-for="event in data.recent_events" :key="event.id">
+          <n-el class="event-row">
+            <n-el class="event-main">
+              <n-tag size="small" :type="eventTagType(event.level)" :bordered="false">
+                {{ eventLevelLabel(event.level) }}
+              </n-tag>
+              <n-text class="event-msg">{{ event.message }}</n-text>
+            </n-el>
+            <n-text depth="3" class="event-time">{{ formatTime(event.created_at) }}</n-text>
+          </n-el>
+        </n-list-item>
+      </n-list>
+    </n-card>
+  </n-el>
+</template>
+
+<style scoped>
+.onboarding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.onboarding-text {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.onboarding-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.stat-card {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  padding-left: 6px;
+  --accent: #c9cdd4;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent);
+}
+
+.stat-card.tone-ok {
+  --accent: #18a058;
+}
+
+.stat-card.tone-brand {
+  --accent: #2080f0;
+}
+
+.stat-card.tone-warn {
+  --accent: #f0a020;
+}
+
+.stat-card.tone-danger {
+  --accent: #d03050;
+}
+
+.stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.stat-link {
+  font-size: 12px;
+  color: #86909c !important;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.stat-link:hover {
+  color: #18a058 !important;
+}
+
+.stat-value {
+  margin-top: 10px;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #1f2329;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-link {
+  font-size: 12.5px;
+  color: #208a52 !important;
+  text-decoration: none;
+}
+
+.card-link:hover {
+  text-decoration: underline;
+}
+
+.event-list :deep(.n-list-item) {
+  padding: 10px 4px;
+}
+
+.event-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.event-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.event-msg {
+  min-width: 0;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.event-time {
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+</style>
