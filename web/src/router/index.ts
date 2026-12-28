@@ -1,4 +1,6 @@
+import { watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
+import { i18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
@@ -91,9 +93,15 @@ router.beforeEach(async (to) => {
   return true
 })
 
-router.afterEach((to) => {
-  const title = typeof to.meta.title === 'string' ? to.meta.title : ''
+function applyDocumentTitle() {
+  const route = router.currentRoute.value
+  const raw = typeof route.meta.title === 'string' ? route.meta.title : ''
+  const title = raw ? i18n.global.t(raw) : ''
   document.title = title ? `${title} - FrpCert` : 'FrpCert'
-})
+}
+
+router.afterEach(applyDocumentTitle)
+// 切换语言时（路由未变）同步刷新标题
+watch(i18n.global.locale, applyDocumentTitle)
 
 export default router

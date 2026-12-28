@@ -1,13 +1,15 @@
+/* 主题变量默认值：与 src/theme.ts 的 cssVarsFor() 输出一致（首屏 JS 执行前生效；运行时由 stores/app.ts 覆盖为所选主题色与深浅模式） */
 :root {
   color-scheme: light;
-  /* 主题 token，与 src/theme.ts 的 NEUTRALS / THEME_COLORS 一一对应（仅浅色主题，见 docs/STANDARDS.md 豁免） */
-  --fc-primary: #18a058;
-  --fc-primary-hover: #36ad6a;
-  --fc-primary-pressed: #0c7a43;
-  --fc-primary-deep: #16834b;
+  --fc-primary: #047857;
+  --fc-primary-hover: #046e50;
+  --fc-primary-pressed: #036247;
+  --fc-primary-deep: #064e3b;
   --fc-primary-soft: #e8f6ee;
-  --fc-primary-soft-text: #16834b;
-  --fc-primary-ring: rgba(24, 160, 88, 0.2);
+  --fc-primary-soft-text: #064e3b;
+  --fc-primary-contrast: #ffffff;
+  --fc-primary-ring: rgba(4, 120, 87, 0.2);
+  --fc-brand-gradient: linear-gradient(135deg, #064e3b, #047857);
   --fc-bg: #f4f6f9;
   --fc-surface: #ffffff;
   --fc-surface-soft: #fafbfc;
@@ -18,6 +20,7 @@
   --fc-border-strong: #c9cdd4;
   --fc-divider: #f0f2f5;
   --fc-text: #1f2329;
+  --fc-text-strong: #111827;
   --fc-text-secondary: #4e5969;
   --fc-text-tertiary: #86909c;
   --fc-text-placeholder: #98a2b3;
@@ -31,6 +34,7 @@
   --fc-error: #d03050;
   --fc-error-soft: #fdecec;
   --fc-info: #2080f0;
+  --fc-info-soft: #e8f3ff;
   --fc-code-bg: #1f2329;
   --fc-code-text: #e5e6eb;
   --fc-focus-outline: #63b3ed;
@@ -40,7 +44,56 @@
   --fc-overlay: rgba(15, 23, 42, 0.06);
   --fc-backdrop: rgba(255, 255, 255, 0.94);
   --fc-neutral-overlay: rgba(128, 128, 128, 0.12);
+}
 
+[data-theme='dark'] {
+  color-scheme: dark;
+  --fc-primary: #77b6a4;
+  --fc-primary-hover: #96c6b8;
+  --fc-primary-pressed: #68ae9a;
+  --fc-primary-deep: #319075;
+  --fc-primary-soft: #2e424e;
+  --fc-primary-soft-text: #aad1c6;
+  --fc-primary-contrast: #0b1220;
+  --fc-primary-ring: rgba(119, 182, 164, 0.3);
+  --fc-brand-gradient: linear-gradient(135deg, #064e3b, #047857);
+  --fc-bg: #0f172a;
+  --fc-surface: #1e293b;
+  --fc-surface-soft: #27354a;
+  --fc-surface-muted: #243247;
+  --fc-surface-subtle: #2b394e;
+  --fc-border: #334155;
+  --fc-border-soft: #2b394e;
+  --fc-border-strong: #475569;
+  --fc-divider: #2b394e;
+  --fc-text: #e2e8f0;
+  --fc-text-strong: #f1f5f9;
+  --fc-text-secondary: #94a3b8;
+  --fc-text-tertiary: #8ba0b8;
+  --fc-text-placeholder: #94a3b8;
+  --fc-text-disabled: #64748b;
+  --fc-success: #63e2b7;
+  --fc-success-soft: #173a33;
+  --fc-success-text: #7ee2c2;
+  --fc-warning: #f2c97d;
+  --fc-warning-deep: #f2c97d;
+  --fc-warning-soft: #3a2f1c;
+  --fc-error: #f87171;
+  --fc-error-soft: #3b1f24;
+  --fc-info: #60a5fa;
+  --fc-info-soft: #1b2c44;
+  --fc-code-bg: #0b1220;
+  --fc-code-text: #cbd5e1;
+  --fc-focus-outline: #60a5fa;
+  --fc-shadow: rgba(0, 0, 0, 0.38);
+  --fc-shadow-soft: rgba(0, 0, 0, 0.22);
+  --fc-shadow-strong: rgba(0, 0, 0, 0.5);
+  --fc-overlay: rgba(255, 255, 255, 0.07);
+  --fc-backdrop: rgba(30, 41, 59, 0.9);
+  --fc-neutral-overlay: rgba(255, 255, 255, 0.1);
+}
+
+html {
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', sans-serif;
@@ -118,4 +171,35 @@ body {
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ---------- 顶栏用户菜单：外观选项（菜单 teleport 到 body，scoped 样式不生效，这里写全局） ---------- */
+.user-menu {
+  min-width: 208px;
+}
+
+.appearance-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.appearance-option-check {
+  flex-shrink: 0;
+  color: var(--fc-text);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.appearance-color-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.appearance-color-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
 }

@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { useMessage } from 'naive-ui'
 import { errorMessage, http } from '../../api/http'
 import type { DomainView } from '../../api/types'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ renewed: [] }>()
 const message = useMessage()
@@ -24,11 +26,11 @@ async function confirmRenew() {
   renewing.value = true
   try {
     await http.post(`/domains/${target.id}/renew`)
-    message.success(`已开始为 ${target.domain} 重新签发证书`)
+    message.success(t('已开始为 {0} 重新签发证书', [target.domain]))
     renewTarget.value = null
     emit('renewed')
   } catch (error) {
-    message.error(errorMessage(error, '触发续签失败'))
+    message.error(errorMessage(error, t('触发续签失败')))
   } finally {
     renewing.value = false
   }
@@ -46,14 +48,14 @@ defineExpose({ open })
     @update:show="onRenewModalShow"
   >
     <n-el tag="p" class="modal-text">
-      将立即向 Let's Encrypt 重新签发一张证书（DNS-01 验证，只临时增删
-      <n-text code>_acme-challenge</n-text> 的 TXT 记录），成功后自动重启 frpc。
+      {{ $t('将立即向 Let\'s Encrypt 重新签发一张证书（DNS-01 验证，只临时增删') }}
+      <n-text code>_acme-challenge</n-text> {{ $t('的 TXT 记录），成功后自动重启 frpc。') }}
     </n-el>
-    <n-el tag="p" class="modal-warn">Let's Encrypt 对同一域名有签发频率限制，非必要不要频繁续签。</n-el>
+    <n-el tag="p" class="modal-warn">{{ $t('Let\'s Encrypt 对同一域名有签发频率限制，非必要不要频繁续签。') }}</n-el>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="renewTarget = null">取消</n-button>
-        <n-button type="primary" :loading="renewing" @click="confirmRenew">确认续签</n-button>
+        <n-button @click="renewTarget = null">{{ $t('取消') }}</n-button>
+        <n-button type="primary" :loading="renewing" @click="confirmRenew">{{ $t('确认续签') }}</n-button>
       </n-space>
     </template>
   </n-modal>

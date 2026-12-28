@@ -5,6 +5,8 @@ import { errorMessage, http } from '../../api/http'
 import type { NginxRoute, NginxSitePayload, NginxSiteView } from '../../api/types'
 import { useNginxStore } from '../../stores/nginx'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 interface EditableRoute {
   path: string
@@ -98,11 +100,11 @@ async function submitSite() {
   if (busyAction.value === 'site-save') return
   const domain = siteForm.domain.trim()
   if (!domain) {
-    message.warning('请选择站点域名（必须是「域名管理」里已有的域名）')
+    message.warning(t('请选择站点域名（必须是「域名管理」里已有的域名）'))
     return
   }
   if (siteForm.routes.length === 0) {
-    message.warning('至少需要配置一条路径路由')
+    message.warning(t('至少需要配置一条路径路由'))
     return
   }
   const routes: NginxRoute[] = []
@@ -111,11 +113,11 @@ async function submitSite() {
     const upstream = route.upstream.trim()
     const hostHeader = route.host_header.trim()
     if (!path.startsWith('/')) {
-      message.warning(`第 ${index + 1} 条路由的路径必须以 / 开头（例如 / 或 /music）`)
+      message.warning(t('第 {0} 条路由的路径必须以 / 开头（例如 / 或 /music）', [index + 1]))
       return
     }
     if (!/^https?:\/\//i.test(upstream)) {
-      message.warning(`第 ${index + 1} 条路由的后端地址必须以 http:// 或 https:// 开头`)
+      message.warning(t('第 {0} 条路由的后端地址必须以 http:// 或 https:// 开头', [index + 1]))
       return
     }
     routes.push({
@@ -131,17 +133,17 @@ async function submitSite() {
   try {
     if (siteForm.id === null) {
       await http.post<NginxSiteView>('/nginx/sites', payload)
-      message.success(`已新增站点 ${domain}（${routes.length} 条路径）`)
+      message.success(t('已新增站点 {0}（{1} 条路径）', [domain, routes.length]))
     } else {
       await http.put<NginxSiteView>(`/nginx/sites/${siteForm.id}`, payload)
-      message.success(`已保存站点 ${domain}`)
+      message.success(t('已保存站点 {0}', [domain]))
     }
     siteModalOpen.value = false
     const { data } = await http.get<NginxSiteView[]>('/nginx/sites')
     sites.value = data
     reloadAfterConfigChange()
   } catch (error) {
-    message.error(errorMessage(error, '保存站点失败'))
+    message.error(errorMessage(error, t('保存站点失败')))
   } finally {
     busyAction.value = ''
     await loadStatusSilently()
@@ -156,10 +158,10 @@ async function toggleSite(site: NginxSiteView, value: boolean) {
       enabled: value,
     })
     sites.value = sites.value.map((item) => (item.id === data.id ? data : item))
-    message.success(`${value ? '已启用' : '已停用'}站点 ${site.domain}`)
+    message.success(t('{0}站点 {1}', [value ? '已启用' : '已停用', site.domain]))
     reloadAfterConfigChange()
   } catch (error) {
-    message.error(errorMessage(error, '切换站点状态失败'))
+    message.error(errorMessage(error, t('切换站点状态失败')))
   } finally {
     busyAction.value = ''
     await loadStatusSilently()
@@ -177,10 +179,10 @@ function confirmDeleteSite(site: NginxSiteView) {
       try {
         await http.delete(`/nginx/sites/${site.id}`)
         sites.value = sites.value.filter((item) => item.id !== site.id)
-        message.success(`已删除站点 ${site.domain}`)
+        message.success(t('已删除站点 {0}', [site.domain]))
         reloadAfterConfigChange()
       } catch (error) {
-        message.error(errorMessage(error, '删除站点失败'))
+        message.error(errorMessage(error, t('删除站点失败')))
       } finally {
         busyAction.value = ''
         await loadStatusSilently()
@@ -195,9 +197,9 @@ function confirmDeleteSite(site: NginxSiteView) {
     <template #header>
       <n-el class="card-head">
         <n-el tag="span" class="card-title">
-          HTTP 站点（按域名与路径反代）
+          {{ $t('HTTP 站点（按域名与路径反代）') }}
           <InfoTip
-            text="站点域名必须已在「域名管理」中添加（这样才有证书与 frpc 入口）。每个路径前缀转发到一个后端：路径 / 表示该域名下所有请求；非根路径 /music 会同时生成精确匹配与 /music/ 前缀匹配。示例：app.koeika.cn 的 / → http://127.0.0.1:80，/music → http://192.168.1.20:4533（去掉前缀并转发 WebSocket）。"
+            :text="$t('站点域名必须已在「域名管理」中添加（这样才有证书与 frpc 入口）。每个路径前缀转发到一个后端：路径 / 表示该域名下所有请求；非根路径 /music 会同时生成精确匹配与 /music/ 前缀匹配。示例：app.koeika.cn 的 / → http://127.0.0.1:80，/music → http://192.168.1.20:4533（去掉前缀并转发 WebSocket）。')"
           />
         </n-el>
         <n-button
@@ -206,18 +208,17 @@ function confirmDeleteSite(site: NginxSiteView) {
           :disabled="busyAction !== '' || !status?.enabled"
           @click="openCreateSite"
         >
-          新增站点
+          {{ $t('新增站点') }}
         </n-button>
       </n-el>
     </template>
 
     <n-alert v-if="!status?.enabled" type="info" :bordered="false" class="card-alert">
-      启用内置 nginx 后才能新增站点；现在只能查看已有配置。
+      {{ $t('启用内置 nginx 后才能新增站点；现在只能查看已有配置。') }}
     </n-alert>
     <n-el v-if="sites.length === 0" class="empty-hint">
       <n-text depth="3">
-        还没有 HTTP 站点。启用内置 nginx 后点击「新增站点」：例如域名选择 app.koeika.cn，路径 / 转发到
-        http://127.0.0.1:80，再按需添加 /music、/photos 等路径到局域网内其他服务。
+        {{ $t('还没有 HTTP 站点。启用内置 nginx 后点击「新增站点」：例如域名选择 app.koeika.cn，路径 / 转发到 http://127.0.0.1:80，再按需添加 /music、/photos 等路径到局域网内其他服务。') }}
       </n-text>
     </n-el>
     <n-el v-else class="site-list">
@@ -257,7 +258,7 @@ function confirmDeleteSite(site: NginxSiteView) {
               :disabled="busyAction !== '' || !status?.enabled"
               @click="openEditSite(site)"
             >
-              编辑
+              {{ $t('编辑') }}
             </n-button>
             <n-button
               size="small"
@@ -267,7 +268,7 @@ function confirmDeleteSite(site: NginxSiteView) {
               :disabled="busyAction !== '' && busyAction !== `site-delete-${site.id}`"
               @click="confirmDeleteSite(site)"
             >
-              删除
+              {{ $t('删除') }}
             </n-button>
           </n-el>
         </n-el>
@@ -278,7 +279,7 @@ function confirmDeleteSite(site: NginxSiteView) {
             <n-text code class="route-upstream">{{ route.upstream }}</n-text>
             <n-el class="route-tags">
               <n-tag v-if="route.strip_prefix" size="small" :bordered="false" type="warning">
-                去前缀
+                {{ $t('去前缀') }}
               </n-tag>
               <n-tag
                 size="small"
@@ -308,47 +309,47 @@ function confirmDeleteSite(site: NginxSiteView) {
     <n-el class="modal-body">
       <n-form label-placement="top" :show-feedback="false" class="modal-form">
         <n-el class="modal-grid">
-          <n-form-item label="站点域名">
+          <n-form-item :label="$t('站点域名')">
             <n-select
               v-model:value="siteForm.domain"
               :options="domainOptions"
               filterable
-              placeholder="选择「域名管理」里已有的域名"
+              :placeholder="$t('选择「域名管理」里已有的域名')"
             />
           </n-form-item>
-          <n-form-item label="启用站点">
+          <n-form-item :label="$t('启用站点')">
             <n-switch v-model:value="siteForm.enabled" />
           </n-form-item>
         </n-el>
       </n-form>
       <n-text depth="3" class="hint-line">
-        该域名在启用内置 nginx 且此站点启用时，frpc 会将其 https2http 后端改为 127.0.0.1:{{
+        {{ $t('该域名在启用内置 nginx 且此站点启用时，frpc 会将其 https2http 后端改为 127.0.0.1:') }}{{
           status?.http_port ?? 18080
-        }}；路径匹配顺序由 nginx 按最长前缀决定（/ 兜底）。
+        }}{{ $t('；路径匹配顺序由 nginx 按最长前缀决定（/ 兜底）。') }}
       </n-text>
 
       <n-el class="route-editor-head">
-        <n-text strong>路径路由（{{ siteForm.routes.length }}）</n-text>
+        <n-text strong>{{ $t('路径路由（') }}{{ siteForm.routes.length }}）</n-text>
         <n-button size="small" :disabled="siteForm.routes.length >= 64" @click="addRouteRow">
-          添加路径
+          {{ $t('添加路径') }}
         </n-button>
       </n-el>
       <n-el v-if="siteForm.routes.length === 0" class="empty-hint">
-        <n-text depth="3">至少添加一条路径路由，例如路径 / 转发到 http://127.0.0.1:80。</n-text>
+        <n-text depth="3">{{ $t('至少添加一条路径路由，例如路径 / 转发到 http://127.0.0.1:80。') }}</n-text>
       </n-el>
       <n-el class="route-editor-list">
         <n-el v-for="(route, index) in siteForm.routes" :key="index" class="route-editor-item">
           <n-el class="route-editor-line">
             <n-input
               v-model:value="route.path"
-              placeholder="/ 或 /music"
+              :placeholder="$t('/ 或 /music')"
               class="route-input-path"
               :disabled="busyAction === 'site-save'"
             />
             <n-el tag="span" class="route-arrow">→</n-el>
             <n-input
               v-model:value="route.upstream"
-              placeholder="http://127.0.0.1:8080 或 https://host:port"
+              :placeholder="$t('http://127.0.0.1:8080 或 https://host:port')"
               class="route-input-upstream"
               :disabled="busyAction === 'site-save'"
             />
@@ -359,19 +360,19 @@ function confirmDeleteSite(site: NginxSiteView) {
               :disabled="busyAction === 'site-save'"
               @click="removeRouteRow(index)"
             >
-              删除
+              {{ $t('删除') }}
             </n-button>
           </n-el>
           <n-el class="route-editor-flags">
             <n-checkbox v-model:checked="route.strip_prefix" :disabled="busyAction === 'site-save'">
-              去掉路径前缀（/music/a → 后端收到 /a）
+              {{ $t('去掉路径前缀（/music/a → 后端收到 /a）') }}
             </n-checkbox>
             <n-checkbox v-model:checked="route.websocket" :disabled="busyAction === 'site-save'">
-              转发 WebSocket
+              {{ $t('转发 WebSocket') }}
             </n-checkbox>
             <n-input
               v-model:value="route.host_header"
-              placeholder="Host 头覆写（可选，留空原样传递）"
+              :placeholder="$t('Host 头覆写（可选，留空原样传递）')"
               size="small"
               class="route-input-host"
               :disabled="busyAction === 'site-save'"
@@ -384,14 +385,14 @@ function confirmDeleteSite(site: NginxSiteView) {
     <template #footer>
       <n-el class="modal-footer">
         <n-text depth="3" class="modal-hint">
-          保存后会立即校验并应用 nginx 配置；失败会回滚，不保存本次修改。
+          {{ $t('保存后会立即校验并应用 nginx 配置；失败会回滚，不保存本次修改。') }}
         </n-text>
         <n-el class="modal-foot-actions">
           <n-button :disabled="busyAction === 'site-save'" @click="siteModalOpen = false">
-            取消
+            {{ $t('取消') }}
           </n-button>
           <n-button type="primary" :loading="busyAction === 'site-save'" @click="submitSite">
-            保存并应用
+            {{ $t('保存并应用') }}
           </n-button>
         </n-el>
       </n-el>

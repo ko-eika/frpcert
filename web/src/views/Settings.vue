@@ -13,6 +13,8 @@ import type {
   SettingsFormState,
   SettingsSavedState,
 } from '../components/settings/types'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 interface OverviewLite {
   version: string
@@ -111,7 +113,7 @@ async function load() {
     overview.value = overviewRes?.data ?? null
     loadError.value = ''
   } catch (error) {
-    loadError.value = errorMessage(error, '加载设置失败')
+    loadError.value = errorMessage(error, t('加载设置失败'))
   } finally {
     loading.value = false
   }
@@ -153,16 +155,16 @@ const cloudStatus = computed<CloudStatusView | null>(() => {
 async function save() {
   if (saving.value) return
   if (form.renew.days_before === null) {
-    message.warning('请填写提前续签天数')
+    message.warning(t('请填写提前续签天数'))
     return
   }
   if (form.renew.check_interval_minutes === null || form.renew.check_interval_minutes < 1) {
-    message.warning('请填写证书检查间隔（至少 1 分钟）')
+    message.warning(t('请填写证书检查间隔（至少 1 分钟）'))
     return
   }
   const retention = form.notify.retention_days
   if (retention === null || retention < 1 || retention > 3650) {
-    message.warning('请填写事件日志保留天数（1–3650 天）')
+    message.warning(t('请填写事件日志保留天数（1–3650 天）'))
     return
   }
   saving.value = true
@@ -190,9 +192,9 @@ async function save() {
       },
     })
     applySettings(data)
-    message.success('设置已保存')
+    message.success(t('设置已保存'))
   } catch (error) {
-    message.error(errorMessage(error, '保存设置失败'))
+    message.error(errorMessage(error, t('保存设置失败')))
   } finally {
     saving.value = false
   }
@@ -214,10 +216,10 @@ async function testWebhook() {
   try {
     const { data } = await http.post<{ ok: boolean; platform?: string }>('/notify/test', {})
     message.success(
-      `测试通知已发送${data.platform ? `（${data.platform}）` : ''}，请检查接收端`,
+      t('测试通知已发送{0}，请检查接收端', [data.platform ? `（${data.platform}）` : '']),
     )
   } catch (error) {
-    message.error(errorMessage(error, '发送测试通知失败'))
+    message.error(errorMessage(error, t('发送测试通知失败')))
   } finally {
     testingWebhook.value = false
   }
@@ -233,9 +235,9 @@ onMounted(() => {
     <n-alert v-if="loadError" type="error" :title="loadError" />
 
     <n-flex class="page-head" justify="space-between" align="center" :wrap="true">
-      <n-text depth="3" class="page-desc">配置保存在系统设置中，保存后立即生效。</n-text>
+      <n-text depth="3" class="page-desc">{{ $t('配置保存在系统设置中，保存后立即生效。') }}</n-text>
       <n-button text type="primary" size="small" @click="router.push('/help')">
-        配置指引与说明见帮助页 →
+        {{ $t('配置指引与说明见帮助页 →') }}
       </n-button>
     </n-flex>
 
@@ -263,10 +265,10 @@ onMounted(() => {
       <n-text depth="3" class="actions-hint">
         {{ dirty ? '有未保存的修改' : '所有修改已保存' }}
       </n-text>
-      <n-button quaternary :disabled="!dirty || saving" @click="resetChanges">放弃修改</n-button>
-      <n-button :loading="loading" @click="load">重新加载</n-button>
+      <n-button quaternary :disabled="!dirty || saving" @click="resetChanges">{{ $t('放弃修改') }}</n-button>
+      <n-button :loading="loading" @click="load">{{ $t('重新加载') }}</n-button>
       <n-button type="primary" :loading="saving" :disabled="loading || !dirty" @click="save">
-        保存设置
+        {{ $t('保存设置') }}
       </n-button>
     </n-el>
   </n-el>

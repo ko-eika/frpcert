@@ -19,6 +19,8 @@ import type {
   FrpcVersionsView,
   SettingsView,
 } from '../api/types'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ (e: 'changed'): void }>()
 const message = useMessage()
@@ -73,7 +75,7 @@ async function loadVersions() {
     versions.value = data
     versionsError.value = ''
   } catch (error) {
-    versionsError.value = errorMessage(error, '加载 frpc 版本列表失败')
+    versionsError.value = errorMessage(error, t('加载 frpc 版本列表失败'))
   } finally {
     versionsLoading.value = false
   }
@@ -149,7 +151,7 @@ async function selectVersion(version: string) {
   if (busyVersion.value) return
   if (version === activeVersion.value) {
     if (isPending.value) {
-      message.info('当前版本尚未安装，点击「安装并应用」即可下载安装')
+      message.info(t('当前版本尚未安装，点击「安装并应用」即可下载安装'))
     }
     return
   }
@@ -167,7 +169,7 @@ async function selectVersion(version: string) {
     emit('changed')
     scheduleRefresh(alreadyInstalled ? [900, 2500] : [1200, 3200, 7000])
   } catch (error) {
-    message.error(errorMessage(error, '切换 frpc 版本失败'))
+    message.error(errorMessage(error, t('切换 frpc 版本失败')))
   } finally {
     busyVersion.value = null
   }
@@ -185,22 +187,22 @@ async function installVersion(version: string, applyAfter: boolean) {
     versions.value = data
     versionsError.value = ''
   } catch (error) {
-    message.error(errorMessage(error, `下载 frpc ${version} 失败`))
+    message.error(errorMessage(error, t('下载 frpc {0} 失败', [version])))
     busyVersion.value = null
     return
   }
   if (applyAfter) {
     try {
       await http.post('/frpc/apply', null, { timeout: 600000 })
-      message.success(`frpc ${version} 已安装并应用重启`)
+      message.success(t('frpc {0} 已安装并应用重启', [version]))
     } catch (error) {
-      message.error(errorMessage(error, '应用 frpc 配置失败'))
+      message.error(errorMessage(error, t('应用 frpc 配置失败')))
     }
     emit('changed')
     scheduleRefresh([900, 2500])
     void loadVersions()
   } else {
-    message.success(`frpc ${version} 已下载并安装，可在列表中选择使用`)
+    message.success(t('frpc {0} 已下载并安装，可在列表中选择使用', [version]))
     customVersion.value = ''
   }
   busyVersion.value = null
@@ -209,7 +211,7 @@ async function installVersion(version: string, applyAfter: boolean) {
 function installCustom() {
   const version = customVersion.value.trim()
   if (!version) {
-    message.warning('请输入要下载的 frpc 版本号，例如 0.68.0')
+    message.warning(t('请输入要下载的 frpc 版本号，例如 0.68.0'))
     return
   }
   void installVersion(version, false)
@@ -220,9 +222,9 @@ async function doUninstall(entry: FrpcVersionEntry) {
   try {
     const { data } = await http.delete<FrpcVersionsView>(`/frpc/versions/${entry.version}`)
     versions.value = data
-    message.success(`已卸载 frpc ${entry.version}`)
+    message.success(t('已卸载 frpc {0}', [entry.version]))
   } catch (error) {
-    message.error(errorMessage(error, '卸载 frpc 版本失败'))
+    message.error(errorMessage(error, t('卸载 frpc 版本失败')))
     await loadVersions()
   } finally {
     busyVersion.value = null
@@ -257,7 +259,7 @@ async function openSourceModal() {
     sourceDefaultBase.value = data.frpc.download.default_base
     sourceModalOpen.value = true
   } catch (error) {
-    message.error(errorMessage(error, '加载下载源设置失败'))
+    message.error(errorMessage(error, t('加载下载源设置失败')))
   }
 }
 
@@ -265,7 +267,7 @@ function addBase(url?: string) {
   const value = (url ?? newBase.value).trim()
   if (!value) return
   if (sourceBases.value.includes(value.replace(/\/+$/, ''))) {
-    message.warning('该下载源已在列表中')
+    message.warning(t('该下载源已在列表中'))
     return
   }
   sourceBases.value = [...sourceBases.value, value]
@@ -302,13 +304,13 @@ async function saveSources() {
       },
     })
     sourceModalOpen.value = false
-    message.success('下载源已保存')
+    message.success(t('下载源已保存'))
     available.value = null
     await loadVersions()
     void loadAvailable()
     emit('changed')
   } catch (error) {
-    sourceError.value = errorMessage(error, '保存下载源失败')
+    sourceError.value = errorMessage(error, t('保存下载源失败'))
   } finally {
     sourceSaving.value = false
   }
@@ -348,7 +350,7 @@ onUnmounted(() => {
         <n-el tag="span" class="trigger-main">
           <n-el tag="span" class="trigger-label">
             {{ triggerLabel }}
-            <n-el tag="span" v-if="isPending" class="pending-dot" title="未安装"></n-el>
+            <n-el tag="span" v-if="isPending" class="pending-dot" :title="$t('未安装')"></n-el>
           </n-el>
           <n-el tag="span" class="trigger-meta" :title="triggerMeta">{{ triggerMeta }}</n-el>
         </n-el>
@@ -361,11 +363,11 @@ onUnmounted(() => {
     <n-el class="menu">
       <n-el class="menu-head">
         <n-el>
-          <n-el class="menu-title">frpc 版本</n-el>
-          <n-el class="menu-sub">选择后自动应用并重启；未安装的版本会在重启时自动下载安装</n-el>
+          <n-el class="menu-title">{{ $t('frpc 版本') }}</n-el>
+          <n-el class="menu-sub">{{ $t('选择后自动应用并重启；未安装的版本会在重启时自动下载安装') }}</n-el>
         </n-el>
         <n-button quaternary size="tiny" :loading="versionsLoading" @click="reloadAll">
-          刷新
+          {{ $t('刷新') }}
         </n-button>
       </n-el>
 
@@ -382,14 +384,13 @@ onUnmounted(() => {
         :bordered="false"
         class="menu-alert"
       >
-        当前平台 {{ versions.platform }} 不支持自动下载，可手动把 frpc 放到托管目录
-        （&lt;DATA_DIR&gt;/frpc/versions/&lt;version&gt;/frpc）。
+        {{ $t('当前平台') }} {{ versions.platform }} {{ $t('不支持自动下载，可手动把 frpc 放到托管目录 （&lt;DATA_DIR&gt;/frpc/versions/&lt;version&gt;/frpc）。') }}
       </n-alert>
 
       <n-el v-if="versions" class="menu-scroll">
         <template v-if="installedEntries.length || pendingEntry">
           <n-el class="group-label">
-            托管版本
+            {{ $t('托管版本') }}
             <n-el tag="span" class="group-count">{{ installedEntries.length }}</n-el>
           </n-el>
           <n-el
@@ -402,7 +403,7 @@ onUnmounted(() => {
               <n-el class="v-title">
                 <n-el tag="span" class="v-name">v{{ entry.version }}</n-el>
                 <n-tag v-if="entry.active" size="tiny" type="success" :bordered="false">
-                  使用中
+                  {{ $t('使用中') }}
                 </n-tag>
               </n-el>
               <n-el class="v-meta" :title="managedMeta(entry)">{{ managedMeta(entry) }}</n-el>
@@ -417,7 +418,7 @@ onUnmounted(() => {
                 :disabled="busyVersion !== null"
                 @click="selectVersion(entry.version)"
               >
-                选用
+                {{ $t('选用') }}
               </n-button>
               <n-button
                 v-if="!entry.active"
@@ -427,7 +428,7 @@ onUnmounted(() => {
                 :disabled="busyVersion !== null"
                 @click="uninstall(entry)"
               >
-                卸载
+                {{ $t('卸载') }}
               </n-button>
             </n-el>
           </n-el>
@@ -435,11 +436,11 @@ onUnmounted(() => {
             <n-el class="v-main">
               <n-el class="v-title">
                 <n-el tag="span" class="v-name">v{{ pendingEntry.version }}</n-el>
-                <n-tag size="tiny" type="success" :bordered="false">使用中</n-tag>
-                <n-tag size="tiny" type="warning" :bordered="false">未安装</n-tag>
+                <n-tag size="tiny" type="success" :bordered="false">{{ $t('使用中') }}</n-tag>
+                <n-tag size="tiny" type="warning" :bordered="false">{{ $t('未安装') }}</n-tag>
               </n-el>
               <n-el class="v-meta">
-                应用配置或重启时会自动下载安装；也可以立即安装并应用
+                {{ $t('应用配置或重启时会自动下载安装；也可以立即安装并应用') }}
               </n-el>
             </n-el>
             <n-el class="v-actions">
@@ -450,7 +451,7 @@ onUnmounted(() => {
                 :disabled="!versions.download_supported || busyVersion !== null"
                 @click="installVersion(pendingEntry.version, true)"
               >
-                安装并应用
+                {{ $t('安装并应用') }}
               </n-button>
             </n-el>
           </n-el>
@@ -458,7 +459,7 @@ onUnmounted(() => {
 
         <template v-if="availableToInstall.length">
           <n-el class="group-label">
-            可安装版本
+            {{ $t('可安装版本') }}
             <n-tag
               v-if="available"
               size="tiny"
@@ -473,9 +474,9 @@ onUnmounted(() => {
             <n-el class="v-main">
               <n-el class="v-title">
                 <n-el tag="span" class="v-name">v{{ version }}</n-el>
-                <n-tag size="tiny" type="warning" :bordered="false">未安装</n-tag>
+                <n-tag size="tiny" type="warning" :bordered="false">{{ $t('未安装') }}</n-tag>
               </n-el>
-              <n-el class="v-meta">官方 release · 自动校验 SHA-256 与 frpc -v 版本</n-el>
+              <n-el class="v-meta">{{ $t('官方 release · 自动校验 SHA-256 与 frpc -v 版本') }}</n-el>
             </n-el>
             <n-el class="v-actions">
               <n-button
@@ -486,12 +487,12 @@ onUnmounted(() => {
                 :disabled="!versions.download_supported || busyVersion !== null"
                 @click="selectVersion(version)"
               >
-                安装并使用
+                {{ $t('安装并使用') }}
               </n-button>
             </n-el>
           </n-el>
         </template>
-        <n-el v-else-if="availableLoading" class="group-hint">正在获取版本列表…</n-el>
+        <n-el v-else-if="availableLoading" class="group-hint">{{ $t('正在获取版本列表…') }}</n-el>
       </n-el>
 
       <n-el class="menu-foot">
@@ -499,7 +500,7 @@ onUnmounted(() => {
           <n-input
             v-model:value="customVersion"
             size="small"
-            placeholder="手动输入版本号，例如 0.72.1"
+            :placeholder="$t('手动输入版本号，例如 0.72.1')"
             @keyup.enter="installCustom"
           />
           <n-button
@@ -509,13 +510,13 @@ onUnmounted(() => {
             :disabled="!versions?.download_supported || busyVersion !== null"
             @click="installCustom"
           >
-            下载并安装
+            {{ $t('下载并安装') }}
           </n-button>
         </n-el>
         <n-el v-if="available?.message" class="foot-note warn">{{ available.message }}</n-el>
         <n-el v-if="versions" class="foot-note foot-source">
-          <n-el tag="span">平台 {{ versions.platform }} · 下载源 {{ downloadSummary }}</n-el>
-          <n-el tag="button" type="button" class="link-btn" @click="openSourceModal">配置下载源</n-el>
+          <n-el tag="span">{{ $t('平台') }} {{ versions.platform }} {{ $t('· 下载源') }} {{ downloadSummary }}</n-el>
+          <n-el tag="button" type="button" class="link-btn" @click="openSourceModal">{{ $t('配置下载源') }}</n-el>
         </n-el>
       </n-el>
     </n-el>
@@ -524,7 +525,7 @@ onUnmounted(() => {
   <n-modal
     v-model:show="sourceModalOpen"
     preset="card"
-    title="下载源"
+    :title="$t('下载源')"
     class="source-modal"
     :bordered="false"
     :style="{ width: '580px', maxWidth: 'calc(100vw - 24px)' }"
@@ -532,15 +533,15 @@ onUnmounted(() => {
   >
     <n-el class="src-body">
       <n-el tag="p" class="src-lead">
-        填仓库的 releases 地址（如 <n-text code>https://github.com/fatedier/frp/releases</n-text>），程序会据此获取版本列表并自动推出下载地址；按顺序尝试（第一条优先），失败自动换下一个。
+        {{ $t('填仓库的 releases 地址（如') }} <n-text code>https://github.com/fatedier/frp/releases</n-text>{{ $t('），程序会据此获取版本列表并自动推出下载地址；按顺序尝试（第一条优先），失败自动换下一个。') }}
       </n-el>
       <n-el tag="p" class="src-lead-sub">
-        也可以填镜像/加速前缀（如 gh-proxy、自建镜像）；每个源都做 SHA-256 与 <n-text code>frpc -v</n-text> 校验。下拉里的「可安装版本」获取失败会回退内置常用版本，不影响下载。
+        {{ $t('也可以填镜像/加速前缀（如 gh-proxy、自建镜像）；每个源都做 SHA-256 与') }} <n-text code>frpc -v</n-text> {{ $t('校验。下拉里的「可安装版本」获取失败会回退内置常用版本，不影响下载。') }}
       </n-el>
 
       <n-el class="src-section">
         <n-el v-if="!sourceBases.length" class="src-empty">
-          未配置下载源，保存后恢复默认 <n-text code>{{ sourceDefaultBase || '内置默认' }}</n-text>
+          {{ $t('未配置下载源，保存后恢复默认') }} <n-text code>{{ sourceDefaultBase || '内置默认' }}</n-text>
         </n-el>
         <n-el v-else class="src-list">
           <n-el v-for="(_, index) in sourceBases" :key="`base-${index}`" class="src-row">
@@ -556,8 +557,8 @@ onUnmounted(() => {
               <n-el tag="button"
                 type="button"
                 class="icon-btn"
-                title="上移"
-                aria-label="上移"
+                :title="$t('上移')"
+                :aria-label="$t('上移')"
                 :disabled="index === 0"
                 @click="moveBase(index, -1)"
               >
@@ -566,8 +567,8 @@ onUnmounted(() => {
               <n-el tag="button"
                 type="button"
                 class="icon-btn"
-                title="下移"
-                aria-label="下移"
+                :title="$t('下移')"
+                :aria-label="$t('下移')"
                 :disabled="index === sourceBases.length - 1"
                 @click="moveBase(index, 1)"
               >
@@ -576,8 +577,8 @@ onUnmounted(() => {
               <n-el tag="button"
                 type="button"
                 class="icon-btn danger"
-                title="删除"
-                aria-label="删除"
+                :title="$t('删除')"
+                :aria-label="$t('删除')"
                 @click="sourceBases.splice(index, 1)"
               >
                 <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -589,13 +590,13 @@ onUnmounted(() => {
           <n-input
             v-model:value="newBase"
             size="small"
-            placeholder="添加下载源 URL（http/https 前缀地址）"
+            :placeholder="$t('添加下载源 URL（http/https 前缀地址）')"
             @keyup.enter="addBase()"
           />
-          <n-button size="small" secondary @click="addBase()">添加</n-button>
+          <n-button size="small" secondary @click="addBase()">{{ $t('添加') }}</n-button>
         </n-el>
         <n-el class="src-presets">
-          <n-el tag="span" class="src-preset-label">常用</n-el>
+          <n-el tag="span" class="src-preset-label">{{ $t('常用') }}</n-el>
           <n-el tag="button"
             v-for="preset in DOWNLOAD_PRESETS"
             :key="preset.url"
@@ -615,14 +616,14 @@ onUnmounted(() => {
     <template #footer>
       <n-el class="src-foot">
         <n-button size="small" quaternary :disabled="sourceSaving" @click="resetSources">
-          恢复默认
+          {{ $t('恢复默认') }}
         </n-button>
         <n-el class="src-foot-right">
           <n-button size="small" :disabled="sourceSaving" @click="sourceModalOpen = false">
-            取消
+            {{ $t('取消') }}
           </n-button>
           <n-button size="small" type="primary" :loading="sourceSaving" @click="saveSources">
-            保存
+            {{ $t('保存') }}
           </n-button>
         </n-el>
       </n-el>

@@ -189,6 +189,7 @@
 |---|---|---|---|
 | `v0.1.0` | M0–M6 与阶段二 / 阶段三全部现有功能（多 DNS 服务商、云平台证书同步、系统设置热生效、frpc 热重载、内置 Nginx、nginx / frpc 托管版本、Webhook 通知与事件保留）；含 MIT `LICENSE`、GitHub Actions CI 与 PR 模板 | MINOR（首个正式版） | ✅ 2026-12-28 已发布：`master` 单条提交 `d9e44f2` + 附注标签 `v0.1.0` |
 | `v0.2.0` | 规范化与工程门禁：rustfmt、CI（fmt / clippy / test / 前端构建）、HEALTHCHECK、安全响应头、主题 token、视图拆分与组件自动引入 | MINOR | ✅ 2026-12-29 已发布：`master` 发布提交 + 附注标签 `v0.2.0`（`preview` 已同步） |
+| `v0.3.0` | 外观与国际化对齐 EikaBill：主题模式（浅 / 深 / 跟随系统）、8 组主题色 + 自定义色、vue-i18n（zh-CN / en）与界面语言切换、用户菜单外观入口、首屏防闪烁 | MINOR | ✅ 2026-12-29 已发布（`preview` 开发 → `master` 发布提交 + 附注标签 `v0.3.0`） |
 
 > 版本级别判定（不兼容 → MAJOR；向后兼容新功能 → MINOR；仅修复 → PATCH）见 [`CONTRIBUTING.md`](../CONTRIBUTING.md) §0。
 

@@ -5,6 +5,8 @@ import { errorMessage, http } from '../../api/http'
 import type { SettingsView } from '../../api/types'
 import { useFrpcConfig } from '../../stores/frpc'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ saved: []; openConfig: [] }>()
 const message = useMessage()
@@ -75,7 +77,7 @@ async function reloadSettings(showSpinner = true) {
     fillForm(data)
     loadError.value = ''
   } catch (error) {
-    loadError.value = errorMessage(error, '加载设置失败')
+    loadError.value = errorMessage(error, t('加载设置失败'))
   } finally {
     if (showSpinner) settingsLoading.value = false
   }
@@ -84,7 +86,7 @@ async function reloadSettings(showSpinner = true) {
 async function saveConfig() {
   if (saving.value) return
   if (form.server_port === null) {
-    message.warning('请填写 frps 控制端口')
+    message.warning(t('请填写 frps 控制端口'))
     return
   }
   if (
@@ -92,11 +94,11 @@ async function saveConfig() {
     form.heartbeat_interval === null ||
     form.heartbeat_timeout === null
   ) {
-    message.warning('请填写完整的传输配置（连接池大小 / 心跳间隔 / 心跳超时）')
+    message.warning(t('请填写完整的传输配置（连接池大小 / 心跳间隔 / 心跳超时）'))
     return
   }
   if (form.log_max_days === null) {
-    message.warning('请填写日志保留天数')
+    message.warning(t('请填写日志保留天数'))
     return
   }
   saving.value = true
@@ -127,10 +129,10 @@ async function saveConfig() {
       },
     })
     fillForm(data)
-    message.success('客户端配置已保存，正在应用配置')
+    message.success(t('客户端配置已保存，正在应用配置'))
     emit('saved')
   } catch (error) {
-    message.error(errorMessage(error, '保存客户端配置失败'))
+    message.error(errorMessage(error, t('保存客户端配置失败')))
   } finally {
     saving.value = false
   }
@@ -147,9 +149,9 @@ defineExpose({ reloadSettings })
   <n-card :loading="settingsLoading">
     <template #header>
       <n-el tag="span" class="card-title">
-        frpc 客户端配置
+        {{ $t('frpc 客户端配置') }}
         <InfoTip
-          text="对应 frpc.toml 的全局配置：frps 连接、认证、传输与日志。&#10;保存后自动执行 frpc verify → 备份 frpc.toml.bak → 原子替换；若同时只改了代理会热重载，否则重启 frpc。&#10;也可以点右上角「frpc.toml」直接查看 / 编辑整份配置并解析回此表单。"
+          :text="$t('对应 frpc.toml 的全局配置：frps 连接、认证、传输与日志。\n保存后自动执行 frpc verify → 备份 frpc.toml.bak → 原子替换；若同时只改了代理会热重载，否则重启 frpc。\n也可以点右上角「frpc.toml」直接查看 / 编辑整份配置并解析回此表单。')"
         />
       </n-el>
     </template>
@@ -159,13 +161,13 @@ defineExpose({ reloadSettings })
           quaternary
           size="small"
           :loading="configLoading"
-          title="查看 / 编辑 frpc.toml"
+          :title="$t('查看 / 编辑 frpc.toml')"
           @click="emit('openConfig')"
         >
           frpc.toml
         </n-button>
         <n-button quaternary size="small" :loading="configLoading" @click="loadConfig()">
-          刷新
+          {{ $t('刷新') }}
         </n-button>
       </n-el>
     </template>
@@ -175,23 +177,23 @@ defineExpose({ reloadSettings })
     <n-form label-placement="top" @submit.prevent="saveConfig">
       <n-el class="section">
         <n-el class="section-title">
-          连接 frps
+          {{ $t('连接 frps') }}
           <InfoTip
-            text="serverPort 是 frpc → frps 的控制端口；HTTPS 访问端口由 frps 服务端的 vhostHTTPSPort（通常 443）决定。&#10;每个域名的后端地址请到「域名管理」填写 localAddr。"
+            :text="$t('serverPort 是 frpc → frps 的控制端口；HTTPS 访问端口由 frps 服务端的 vhostHTTPSPort（通常 443）决定。\n每个域名的后端地址请到「域名管理」填写 localAddr。')"
           />
         </n-el>
         <n-el class="form-grid">
           <n-form-item>
             <template #label>
-              服务器地址（serverAddr）
-              <InfoTip text="frps 的域名或 IP，不带协议和端口" />
+              {{ $t('服务器地址（serverAddr）') }}
+              <InfoTip :text="$t('frps 的域名或 IP，不带协议和端口')" />
             </template>
-            <n-input v-model:value="form.server_addr" placeholder="frps.example.com 或 IP" />
+            <n-input v-model:value="form.server_addr" :placeholder="$t('frps.example.com 或 IP')" />
           </n-form-item>
           <n-form-item>
             <template #label>
-              控制端口（serverPort）
-              <InfoTip text="frps 的 bindPort，默认 7000" />
+              {{ $t('控制端口（serverPort）') }}
+              <InfoTip :text="$t('frps 的 bindPort，默认 7000')" />
             </template>
             <n-input-number
               v-model:value="form.server_port"
@@ -205,8 +207,8 @@ defineExpose({ reloadSettings })
         <n-el class="form-grid two">
           <n-form-item>
             <template #label>
-              认证 token（auth.token）
-              <InfoTip text="token 只写不读；配置展示与复制里会脱敏为 &lt;redacted&gt;" />
+              {{ $t('认证 token（auth.token）') }}
+              <InfoTip :text="$t('token 只写不读；配置展示与复制里会脱敏为 &lt;redacted&gt;')" />
             </template>
             <n-input
               v-model:value="form.auth_token"
@@ -218,19 +220,19 @@ defineExpose({ reloadSettings })
           </n-form-item>
           <n-form-item>
             <template #label>
-              用户名（user，可选）
+              {{ $t('用户名（user，可选）') }}
               <InfoTip text="设置后代理名会变为 {user}.web-&lt;id&gt;，多客户端共用 frps 时便于区分" />
             </template>
-            <n-input v-model:value="form.user" placeholder="例如 team-a，留空表示不设置" />
+            <n-input v-model:value="form.user" :placeholder="$t('例如 team-a，留空表示不设置')" />
           </n-form-item>
         </n-el>
 
         <n-el class="option-row">
           <n-el class="option-main">
             <n-el class="option-title">
-              连接 frps 失败时退出 <n-text code>loginFailExit</n-text>
+              {{ $t('连接 frps 失败时退出') }} <n-text code>loginFailExit</n-text>
               <InfoTip
-                text="关闭（推荐）：首次连接失败后 frpc 会持续重试，由 FrpCert 守护进程管理。&#10;开启：首次连接失败即退出，守护进程会按退避策略重启。"
+                :text="$t('关闭（推荐）：首次连接失败后 frpc 会持续重试，由 FrpCert 守护进程管理。\n开启：首次连接失败即退出，守护进程会按退避策略重启。')"
               />
             </n-el>
           </n-el>
@@ -243,8 +245,8 @@ defineExpose({ reloadSettings })
       <n-el class="section">
         <n-el class="section-head">
           <n-el class="section-title">
-            传输与日志（高级）
-            <InfoTip text="对应 frpc.toml 的 transport.* 与 log.*；只有非默认值才会写入配置文件。" />
+            {{ $t('传输与日志（高级）') }}
+            <InfoTip :text="$t('对应 frpc.toml 的 transport.* 与 log.*；只有非默认值才会写入配置文件。')" />
           </n-el>
           <n-button quaternary size="tiny" @click="showAdvanced = !showAdvanced">
             {{ showAdvanced ? '收起' : '展开' }}
@@ -255,15 +257,15 @@ defineExpose({ reloadSettings })
           <n-el class="form-grid two even">
             <n-form-item>
               <template #label>
-                传输协议（transport.protocol）
-                <InfoTip text="需与 frps 的 transport.protocol 一致；默认 tcp" />
+                {{ $t('传输协议（transport.protocol）') }}
+                <InfoTip :text="$t('需与 frps 的 transport.protocol 一致；默认 tcp')" />
               </template>
               <n-select v-model:value="form.protocol" :options="protocolOptions" />
             </n-form-item>
             <n-form-item>
               <template #label>
-                连接池大小（transport.poolCount）
-                <InfoTip text="默认 0（不启用连接池）" />
+                {{ $t('连接池大小（transport.poolCount）') }}
+                <InfoTip :text="$t('默认 0（不启用连接池）')" />
               </template>
               <n-input-number
                 v-model:value="form.pool_count"
@@ -277,8 +279,8 @@ defineExpose({ reloadSettings })
           <n-el class="form-grid two even">
             <n-form-item>
               <template #label>
-                心跳间隔（transport.heartbeatInterval）
-                <InfoTip text="单位秒，默认 30；-1 表示禁用（启用 tcpMux 时可按官方建议关闭）" />
+                {{ $t('心跳间隔（transport.heartbeatInterval）') }}
+                <InfoTip :text="$t('单位秒，默认 30；-1 表示禁用（启用 tcpMux 时可按官方建议关闭）')" />
               </template>
               <n-input-number
                 v-model:value="form.heartbeat_interval"
@@ -290,8 +292,8 @@ defineExpose({ reloadSettings })
             </n-form-item>
             <n-form-item>
               <template #label>
-                心跳超时（transport.heartbeatTimeout）
-                <InfoTip text="单位秒，默认 90" />
+                {{ $t('心跳超时（transport.heartbeatTimeout）') }}
+                <InfoTip :text="$t('单位秒，默认 90')" />
               </template>
               <n-input-number
                 v-model:value="form.heartbeat_timeout"
@@ -307,8 +309,8 @@ defineExpose({ reloadSettings })
             <n-el class="option-row compact">
               <n-el class="option-main">
                 <n-el class="option-title">
-                  启用 TLS <n-text code>transport.tls.enable</n-text>
-                  <InfoTip text="默认开启；关闭后 frpc 与 frps 之间不启用 TLS（仅建议内网调试时使用）。" />
+                  {{ $t('启用 TLS') }} <n-text code>transport.tls.enable</n-text>
+                  <InfoTip :text="$t('默认开启；关闭后 frpc 与 frps 之间不启用 TLS（仅建议内网调试时使用）。')" />
                 </n-el>
               </n-el>
               <n-switch v-model:value="form.tls_enable" />
@@ -316,8 +318,8 @@ defineExpose({ reloadSettings })
             <n-el class="option-row compact">
               <n-el class="option-main">
                 <n-el class="option-title">
-                  TCP 多路复用 <n-text code>transport.tcpMux</n-text>
-                  <InfoTip text="默认开启；关闭后每个代理使用独立的 TCP 连接。" />
+                  {{ $t('TCP 多路复用') }} <n-text code>transport.tcpMux</n-text>
+                  <InfoTip :text="$t('默认开启；关闭后每个代理使用独立的 TCP 连接。')" />
                 </n-el>
               </n-el>
               <n-switch v-model:value="form.tcp_mux" />
@@ -327,15 +329,15 @@ defineExpose({ reloadSettings })
           <n-el class="form-grid two even">
             <n-form-item>
               <template #label>
-                日志级别（log.level）
-                <InfoTip text="默认 info；写入 frpc.toml 后重启 frpc 生效" />
+                {{ $t('日志级别（log.level）') }}
+                <InfoTip :text="$t('默认 info；写入 frpc.toml 后重启 frpc 生效')" />
               </template>
               <n-select v-model:value="form.log_level" :options="logLevelOptions" />
             </n-form-item>
             <n-form-item>
               <template #label>
-                日志保留天数（log.maxDays）
-                <InfoTip text="默认 3 天，只影响写入文件的日志" />
+                {{ $t('日志保留天数（log.maxDays）') }}
+                <InfoTip :text="$t('默认 3 天，只影响写入文件的日志')" />
               </template>
               <n-input-number
                 v-model:value="form.log_max_days"
@@ -348,30 +350,30 @@ defineExpose({ reloadSettings })
           </n-el>
           <n-form-item>
             <template #label>
-              日志文件（log.to，可选）
+              {{ $t('日志文件（log.to，可选）') }}
               <InfoTip
-                text="留空输出到控制台。&#10;相对路径相对 FrpCert 进程的工作目录；容器内建议写到数据目录下的绝对路径（如 /data/logs/frpc.log），并确保目录存在。"
+                :text="$t('留空输出到控制台。\n相对路径相对 FrpCert 进程的工作目录；容器内建议写到数据目录下的绝对路径（如 /data/logs/frpc.log），并确保目录存在。')"
               />
             </template>
             <n-input
               v-model:value="form.log_to"
-              placeholder="留空输出到控制台；例如 log/frpc.log 或 /data/logs/frpc.log"
+              :placeholder="$t('留空输出到控制台；例如 log/frpc.log 或 /data/logs/frpc.log')"
             />
           </n-form-item>
           <n-el class="option-row compact">
             <n-el class="option-main">
               <n-el class="option-title">
-                禁用日志颜色 <n-text code>log.disablePrintColor</n-text>
-                <InfoTip text="默认关闭；开启后日志不输出 ANSI 颜色（写入 log.disablePrintColor = true）。" />
+                {{ $t('禁用日志颜色') }} <n-text code>log.disablePrintColor</n-text>
+                <InfoTip :text="$t('默认关闭；开启后日志不输出 ANSI 颜色（写入 log.disablePrintColor = true）。')" />
               </n-el>
             </n-el>
             <n-switch v-model:value="form.log_disable_print_color" />
           </n-el>
         </template>
         <n-el v-else class="advanced-summary">
-          当前：协议 {{ form.protocol }} · 连接池 {{ form.pool_count ?? 0 }} ·
+          {{ $t('当前：协议') }} {{ form.protocol }} {{ $t('· 连接池') }} {{ form.pool_count ?? 0 }} ·
           {{ form.tls_enable ? 'TLS 开' : 'TLS 关' }} ·
-          {{ form.tcp_mux ? 'tcpMux 开' : 'TCP 多路复用关' }} · 日志 {{ form.log_level
+          {{ form.tcp_mux ? 'tcpMux 开' : 'TCP 多路复用关' }} {{ $t('· 日志') }} {{ form.log_level
           }}{{ form.log_to ? ` → ${form.log_to}` : '' }}
         </n-el>
       </n-el>
@@ -379,9 +381,9 @@ defineExpose({ reloadSettings })
 
     <n-el class="card-footer">
       <n-el class="footer-actions">
-        <n-button :disabled="settingsLoading" @click="reloadSettings()">重新加载</n-button>
+        <n-button :disabled="settingsLoading" @click="reloadSettings()">{{ $t('重新加载') }}</n-button>
         <n-button type="primary" :loading="saving" :disabled="settingsLoading" @click="saveConfig">
-          保存并应用
+          {{ $t('保存并应用') }}
         </n-button>
       </n-el>
     </n-el>

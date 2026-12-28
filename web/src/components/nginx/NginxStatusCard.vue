@@ -7,6 +7,8 @@ import { useNginxStore } from '../../stores/nginx'
 import { formatTime } from '../../utils/format'
 import InfoTip from '../InfoTip.vue'
 import NginxVersionSelect from '../NginxVersionSelect.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ openConfig: [] }>()
 const message = useMessage()
@@ -31,11 +33,11 @@ async function toggleEnabled(value: boolean) {
     status.value = data
     httpPortDraft.value = data.http_port
     message.success(
-      value ? `已启用内置 nginx（HTTP 监听 ${data.http_listen}）` : '已停用内置 nginx 并停止进程',
+      value ? t('已启用内置 nginx（HTTP 监听 {0}）', [data.http_listen]) : t('已停用内置 nginx 并停止进程'),
     )
     reloadAfterConfigChange()
   } catch (error) {
-    message.error(errorMessage(error, value ? '启用 nginx 失败' : '停用 nginx 失败'))
+    message.error(errorMessage(error, value ? t('启用 nginx 失败') : t('停用 nginx 失败')))
     await loadStatusSilently()
   } finally {
     busyAction.value = ''
@@ -49,10 +51,10 @@ async function applyConfig() {
   try {
     const { data } = await http.post<NginxStatus>('/nginx/apply')
     status.value = data
-    message.success(data.last_apply?.message || 'nginx 配置已应用')
+    message.success(data.last_apply?.message || t('nginx 配置已应用'))
     reloadAfterConfigChange()
   } catch (error) {
-    message.error(errorMessage(error, '应用 nginx 配置失败'))
+    message.error(errorMessage(error, t('应用 nginx 配置失败')))
     await loadStatusSilently()
     reloadAfterConfigChange()
   } finally {
@@ -66,9 +68,9 @@ async function restartNginx() {
   try {
     const { data } = await http.post<NginxStatus>('/nginx/restart')
     status.value = data
-    message.success('已重启 nginx 进程')
+    message.success(t('已重启 nginx 进程'))
   } catch (error) {
-    message.error(errorMessage(error, '重启 nginx 失败'))
+    message.error(errorMessage(error, t('重启 nginx 失败')))
   } finally {
     busyAction.value = ''
     await loadStatusSilently()
@@ -79,11 +81,11 @@ async function saveHttpPort() {
   if (busyAction.value) return
   const port = httpPortDraft.value
   if (port === null || !Number.isInteger(port)) {
-    message.warning('请填写 HTTP 监听端口（1024–65535）')
+    message.warning(t('请填写 HTTP 监听端口（1024–65535）'))
     return
   }
   if (port < 1024 || port > 65535) {
-    message.warning('HTTP 监听端口必须在 1024–65535 之间')
+    message.warning(t('HTTP 监听端口必须在 1024–65535 之间'))
     return
   }
   busyAction.value = 'port'
@@ -91,10 +93,10 @@ async function saveHttpPort() {
     const { data } = await http.put<NginxStatus>('/nginx/http-port', { http_port: port })
     status.value = data
     httpPortDraft.value = data.http_port
-    message.success(`HTTP 监听端口已改为 ${data.http_port}`)
+    message.success(t('HTTP 监听端口已改为 {0}', [data.http_port]))
     reloadAfterConfigChange()
   } catch (error) {
-    message.error(errorMessage(error, '修改 HTTP 端口失败'))
+    message.error(errorMessage(error, t('修改 HTTP 端口失败')))
     await loadStatusSilently()
   } finally {
     busyAction.value = ''
@@ -124,9 +126,9 @@ onUnmounted(() => {
     <template #header>
       <n-el class="card-head">
         <n-el tag="span" class="card-title">
-          内置 Nginx
+          {{ $t('内置 Nginx') }}
           <InfoTip
-            text="内置 nginx 为可选项，默认关闭。开启后：① 在下方添加的 HTTP 站点域名，frpc 会把其 https2http 后端改为 127.0.0.1:HTTP端口，TLS 仍由 frpc 终止，nginx 只做 HTTP 路由（不接触证书私钥）；② TCP 端口代理由 nginx 的 stream 模块按 监听地址:端口 转发到内网主机端口。未添加站点的域名仍直连原后端。"
+            :text="$t('内置 nginx 为可选项，默认关闭。开启后：① 在下方添加的 HTTP 站点域名，frpc 会把其 https2http 后端改为 127.0.0.1:HTTP端口，TLS 仍由 frpc 终止，nginx 只做 HTTP 路由（不接触证书私钥）；② TCP 端口代理由 nginx 的 stream 模块按 监听地址:端口 转发到内网主机端口。未添加站点的域名仍直连原后端。')"
           />
         </n-el>
         <n-el class="card-head-right">
@@ -146,12 +148,12 @@ onUnmounted(() => {
           <n-button
             quaternary
             size="small"
-            title="查看 nginx.conf 预览（只读）"
+            :title="$t('查看 nginx.conf 预览（只读）')"
             @click="emit('openConfig')"
           >
             nginx.conf
           </n-button>
-          <n-text depth="3" class="enable-label">启用内置 Nginx</n-text>
+          <n-text depth="3" class="enable-label">{{ $t('启用内置 Nginx') }}</n-text>
           <n-switch
             :value="status?.enabled ?? false"
             :loading="busyAction === 'enable'"
@@ -167,11 +169,9 @@ onUnmounted(() => {
       type="warning"
       :bordered="false"
       class="card-alert"
-      title="当前环境未检测到 nginx 可执行文件"
+      :title="$t('当前环境未检测到 nginx 可执行文件')"
     >
-      可在下方「使用的 Nginx」下拉里从 nginx.org 下载托管版本；或确认运行镜像已安装 nginx 与
-      libnginx-mod-stream（仓库 Dockerfile 已包含）。未安装时无法启用内置 nginx，域名仍由 frpc
-      直连后端。
+      {{ $t('可在下方「使用的 Nginx」下拉里从 nginx.org 下载托管版本；或确认运行镜像已安装 nginx 与 libnginx-mod-stream（仓库 Dockerfile 已包含）。未安装时无法启用内置 nginx，域名仍由 frpc 直连后端。') }}
     </n-alert>
 
     <n-alert
@@ -180,16 +180,14 @@ onUnmounted(() => {
       :bordered="false"
       class="card-alert"
     >
-      内置 nginx 当前未启用（已有服务继续由 frpc
-      直连后端）。打开右上角开关即可启用；启用后可在下面配置 HTTP 站点与 TCP 端口代理。
+      {{ $t('内置 nginx 当前未启用（已有服务继续由 frpc 直连后端）。打开右上角开关即可启用；启用后可在下面配置 HTTP 站点与 TCP 端口代理。') }}
     </n-alert>
 
     <n-el class="version-row">
       <n-el class="version-info">
-        <n-el class="version-title">使用的 Nginx</n-el>
+        <n-el class="version-title">{{ $t('使用的 Nginx') }}</n-el>
         <n-el class="version-hint">
-          默认使用系统自带 nginx；可从 nginx.org 下载其他版本到托管目录并随时切换，切换会重启
-          nginx。
+          {{ $t('默认使用系统自带 nginx；可从 nginx.org 下载其他版本到托管目录并随时切换，切换会重启 nginx。') }}
         </n-el>
       </n-el>
       <NginxVersionSelect @changed="onVersionChanged" />
@@ -197,7 +195,7 @@ onUnmounted(() => {
 
     <n-el class="stat-grid">
       <n-el class="stat-item">
-        <n-el class="stat-label">运行状态</n-el>
+        <n-el class="stat-label">{{ $t('运行状态') }}</n-el>
         <n-el class="stat-value">
           <n-tag size="small" :bordered="false" :type="status?.running ? 'success' : 'default'">
             {{ status?.running ? '运行中' : '未运行' }}
@@ -206,26 +204,26 @@ onUnmounted(() => {
         </n-el>
       </n-el>
       <n-el class="stat-item">
-        <n-el class="stat-label">版本 / 进程</n-el>
+        <n-el class="stat-label">{{ $t('版本 / 进程') }}</n-el>
         <n-el class="stat-value mono">
           {{ status?.version || '—' }}
           <n-text v-if="status?.pid" depth="3" class="stat-hint">PID {{ status.pid }}</n-text>
         </n-el>
       </n-el>
       <n-el class="stat-item">
-        <n-el class="stat-label">HTTP 监听地址</n-el>
+        <n-el class="stat-label">{{ $t('HTTP 监听地址') }}</n-el>
         <n-el class="stat-value mono">{{ status?.http_listen || '—' }}</n-el>
       </n-el>
       <n-el class="stat-item">
-        <n-el class="stat-label">重启次数</n-el>
+        <n-el class="stat-label">{{ $t('重启次数') }}</n-el>
         <n-el class="stat-value mono">{{ status?.restarts ?? 0 }}</n-el>
       </n-el>
       <n-el class="stat-item stat-wide">
-        <n-el class="stat-label">可执行文件</n-el>
+        <n-el class="stat-label">{{ $t('可执行文件') }}</n-el>
         <n-el class="stat-value mono" :title="status?.bin">{{ status?.bin || '—' }}</n-el>
       </n-el>
       <n-el class="stat-item stat-wide">
-        <n-el class="stat-label">配置文件</n-el>
+        <n-el class="stat-label">{{ $t('配置文件') }}</n-el>
         <n-el class="stat-value mono" :title="status?.config_path">
           {{ status?.config_path || '—' }}
         </n-el>
@@ -248,12 +246,12 @@ onUnmounted(() => {
       class="card-alert"
       :title="`最近一次进程退出（${formatTime(status.last_exit.at)}）`"
     >
-      退出码：{{ status.last_exit.code ?? '未知' }}（守护会在启用状态下按指数退避自动重启）
+      {{ $t('退出码：') }}{{ status.last_exit.code ?? '未知' }}{{ $t('（守护会在启用状态下按指数退避自动重启）') }}
     </n-alert>
 
     <n-el class="control-row">
       <n-el class="port-control">
-        <n-text class="control-label">HTTP 监听端口（仅绑定 127.0.0.1）</n-text>
+        <n-text class="control-label">{{ $t('HTTP 监听端口（仅绑定 127.0.0.1）') }}</n-text>
         <n-el class="port-inputs">
           <n-input-number
             v-model:value="httpPortDraft"
@@ -270,7 +268,7 @@ onUnmounted(() => {
             "
             @click="saveHttpPort"
           >
-            保存端口
+            {{ $t('保存端口') }}
           </n-button>
         </n-el>
       </n-el>
@@ -281,14 +279,14 @@ onUnmounted(() => {
           :disabled="busyAction !== '' || !status?.enabled"
           @click="applyConfig"
         >
-          应用配置
+          {{ $t('应用配置') }}
         </n-button>
         <n-button
           :loading="busyAction === 'restart'"
           :disabled="busyAction !== '' || !status?.enabled"
           @click="restartNginx"
         >
-          重启 Nginx
+          {{ $t('重启 Nginx') }}
         </n-button>
         <n-button
           quaternary
@@ -296,13 +294,13 @@ onUnmounted(() => {
           :disabled="busyAction !== '' && busyAction !== 'refresh'"
           @click="refreshAll"
         >
-          刷新
+          {{ $t('刷新') }}
         </n-button>
       </n-el>
     </n-el>
 
     <n-text depth="3" class="hint-line">
-      修改 HTTP 端口或启用 / 停用会同时重新生成 frpc.toml；应用配置时先 `nginx -t` 校验，失败自动保留旧配置。
+      {{ $t('修改 HTTP 端口或启用 / 停用会同时重新生成 frpc.toml；应用配置时先 `nginx -t` 校验，失败自动保留旧配置。') }}
     </n-text>
   </n-card>
 </template>

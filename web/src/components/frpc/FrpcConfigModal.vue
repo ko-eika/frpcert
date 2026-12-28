@@ -6,6 +6,8 @@ import type { FrpcConfigUpdateResponse } from '../../api/types'
 import { loadConfig, proxies, useFrpcConfig } from '../../stores/frpc'
 import { formatTime } from '../../utils/format'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ synced: []; applied: [] }>()
 const message = useMessage()
@@ -45,9 +47,9 @@ async function copyConfigDraft() {
   if (!content) return
   try {
     await navigator.clipboard.writeText(content)
-    message.success('配置已复制到剪贴板')
+    message.success(t('配置已复制到剪贴板'))
   } catch {
-    message.error('复制失败，请手动选中文本复制')
+    message.error(t('复制失败，请手动选中文本复制'))
   }
 }
 
@@ -69,7 +71,7 @@ function describeSync(data: FrpcConfigUpdateResponse): string {
 async function submitConfig(apply: boolean) {
   if (configSaving.value) return
   if (!configDraft.value.trim()) {
-    message.warning('frpc.toml 内容不能为空')
+    message.warning(t('frpc.toml 内容不能为空'))
     return
   }
   configSaving.value = true
@@ -86,7 +88,7 @@ async function submitConfig(apply: boolean) {
     const warnings = data.parsed.warnings
     if (apply) {
       configModalOpen.value = false
-      message.success(`已解析 frpc.toml 并应用：${summary}`)
+      message.success(t('已解析 frpc.toml 并应用：{0}', [summary]))
       emit('applied')
       await loadConfig(false)
       if (warnings.length) message.warning(warnings.join('；'), { duration: 8000 })
@@ -95,10 +97,10 @@ async function submitConfig(apply: boolean) {
       configNotice.value = warnings.length
         ? `${summary}。提示：${warnings.join('；')}`
         : `${summary}。修改已解析回界面设置，尚未应用，点「应用并重启」生效。`
-      message.success('已解析到界面（尚未应用）')
+      message.success(t('已解析到界面（尚未应用）'))
     }
   } catch (error) {
-    configActionError.value = errorMessage(error, '解析 frpc.toml 失败')
+    configActionError.value = errorMessage(error, t('解析 frpc.toml 失败'))
   } finally {
     configSaving.value = false
   }
@@ -119,7 +121,7 @@ defineExpose({ openConfigModal })
       <n-el tag="span" class="card-title">
         frpc.toml
         <InfoTip
-          text="直接编辑自动生成的 frpc.toml：auth.token 与 webServer.password 已脱敏为 &lt;redacted&gt;，保持 &lt;redacted&gt; 或留空表示不修改已有密钥。webServer 由系统自动生成（仅 127.0.0.1，供热重载用），手动修改不会保留。&#10;「解析到界面」只把配置解析回设置与自定义代理（不立即应用）；「解析并应用」会解析后校验并按需热重载 / 重启 frpc。&#10;配置里非受管的 [[proxies]] 会同步为自定义代理；受管代理（域名管理生成，名称 web-&lt;数字&gt; 或域名里的自定义名称）由域名管理维护，只提示差异不回写。"
+          :text="$t('直接编辑自动生成的 frpc.toml：auth.token 与 webServer.password 已脱敏为 &lt;redacted&gt;，保持 &lt;redacted&gt; 或留空表示不修改已有密钥。webServer 由系统自动生成（仅 127.0.0.1，供热重载用），手动修改不会保留。\n「解析到界面」只把配置解析回设置与自定义代理（不立即应用）；「解析并应用」会解析后校验并按需热重载 / 重启 frpc。\n配置里非受管的 [[proxies]] 会同步为自定义代理；受管代理（域名管理生成，名称 web-&lt;数字&gt; 或域名里的自定义名称）由域名管理维护，只提示差异不回写。')"
         />
       </n-el>
     </template>
@@ -149,20 +151,20 @@ defineExpose({ openConfigModal })
           {{ configSourceLabel }}
         </n-tag>
         <n-el tag="span" class="cfg-path" :title="configView.path">{{ configView.path }}</n-el>
-        <n-el tag="span" class="meta-item">{{ proxyCount }} 个代理</n-el>
+        <n-el tag="span" class="meta-item">{{ proxyCount }} {{ $t('个代理') }}</n-el>
         <n-el tag="span" class="meta-item">
           {{ configView.backup_exists ? '已有备份 frpc.toml.bak' : '尚无备份' }}
         </n-el>
         <n-el tag="span" v-if="configView.modified_at" class="meta-item">
-          修改于 {{ formatTime(configView.modified_at) }}
+          {{ $t('修改于') }} {{ formatTime(configView.modified_at) }}
         </n-el>
       </n-el>
       <n-el class="cfg-modal-actions">
         <n-button quaternary size="small" :loading="configLoading" @click="reloadConfigDraft">
-          重新加载
+          {{ $t('重新加载') }}
         </n-button>
         <n-button quaternary size="small" :disabled="!configDraft" @click="copyConfigDraft">
-          复制
+          {{ $t('复制') }}
         </n-button>
       </n-el>
     </n-el>
@@ -174,18 +176,18 @@ defineExpose({ openConfigModal })
       :autosize="{ minRows: 16, maxRows: 28 }"
       :disabled="configSaving"
       spellcheck="false"
-      placeholder="frpc.toml 内容"
+      :placeholder="$t('frpc.toml 内容')"
     />
 
     <template #footer>
       <n-el class="modal-footer">
         <n-el tag="span" class="cfg-modal-hint">
-          受管代理由「域名管理」维护；这里改非受管 [[proxies]] 会同步为自定义代理。
+          {{ $t('受管代理由「域名管理」维护；这里改非受管 [[proxies]] 会同步为自定义代理。') }}
         </n-el>
         <n-el class="modal-foot-actions">
-          <n-button :disabled="configSaving" @click="configModalOpen = false">取消</n-button>
+          <n-button :disabled="configSaving" @click="configModalOpen = false">{{ $t('取消') }}</n-button>
           <n-button :loading="configSaving" :disabled="configSaving" @click="submitConfig(false)">
-            解析到界面
+            {{ $t('解析到界面') }}
           </n-button>
           <n-button
             type="primary"
@@ -193,7 +195,7 @@ defineExpose({ openConfigModal })
             :disabled="configSaving"
             @click="submitConfig(true)"
           >
-            解析并应用
+            {{ $t('解析并应用') }}
           </n-button>
         </n-el>
       </n-el>

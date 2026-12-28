@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { SettingsView } from '../../api/types'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   settings: SettingsView | null
@@ -19,17 +22,17 @@ const envRows = computed<EnvRow[]>(() => {
   const data = props.settings?.env
   if (!data) return []
   return [
-    { label: '管理员账号', value: data.admin_user, mono: true, hint: 'ADMIN_USER' },
-    { label: '监听地址', value: data.listen_addr, mono: true, hint: 'LISTEN_ADDR' },
+    { label: t('管理员账号'), value: data.admin_user, mono: true, hint: 'ADMIN_USER' },
+    { label: t('监听地址'), value: data.listen_addr, mono: true, hint: 'LISTEN_ADDR' },
     {
-      label: '访问路径',
-      value: data.base_path || '/（根路径）',
+      label: t('访问路径'),
+      value: data.base_path || t('/（根路径）'),
       mono: true,
       hint: 'BASE_PATH',
     },
-    { label: '数据目录', value: data.data_dir, mono: true, hint: 'DATA_DIR' },
+    { label: t('数据目录'), value: data.data_dir, mono: true, hint: 'DATA_DIR' },
     {
-      label: '面板版本',
+      label: t('面板版本'),
       value: props.overviewVersion ?? '—',
       mono: true,
       hint: '',
@@ -41,7 +44,7 @@ const envRows = computed<EnvRow[]>(() => {
 <template>
   <n-card :loading="loading && !settings">
     <template #header>
-      <n-text class="card-title">启动配置（.env）</n-text>
+      <n-text class="card-title">{{ $t('启动配置（.env）') }}</n-text>
     </template>
 
     <n-el class="env-grid">

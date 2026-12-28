@@ -4,6 +4,8 @@ import { useMessage } from 'naive-ui'
 import { errorMessage, http } from '../../api/http'
 import type { DomainView } from '../../api/types'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ uploaded: [] }>()
 const message = useMessage()
@@ -36,7 +38,7 @@ async function readPemFile(event: Event, target: 'cert' | 'key') {
   input.value = ''
   if (!file) return
   if (file.size > MAX_PEM_BYTES) {
-    message.warning(`${target === 'cert' ? '证书' : '私钥'}文件过大（上限 256 KB）`)
+    message.warning(t('{0}文件过大（上限 256 KB）', [target === 'cert' ? '证书' : '私钥']))
     return
   }
   const text = await file.text()
@@ -53,7 +55,7 @@ async function confirmUpload() {
   const target = uploadTarget.value
   if (!target || uploading.value) return
   if (!uploadCertPem.value.trim() || !uploadKeyPem.value.trim()) {
-    message.warning('请选择证书链（PEM）与私钥（PEM）文件')
+    message.warning(t('请选择证书链（PEM）与私钥（PEM）文件'))
     return
   }
   uploading.value = true
@@ -62,11 +64,11 @@ async function confirmUpload() {
       cert_pem: uploadCertPem.value,
       key_pem: uploadKeyPem.value,
     })
-    message.success(`已上传 ${target.domain} 的自定义证书`)
+    message.success(t('已上传 {0} 的自定义证书', [target.domain]))
     uploadTarget.value = null
     emit('uploaded')
   } catch (error) {
-    message.error(errorMessage(error, '上传证书失败'))
+    message.error(errorMessage(error, t('上传证书失败')))
   } finally {
     uploading.value = false
   }
@@ -84,16 +86,16 @@ defineExpose({ open })
   >
     <template #header>
       <n-el tag="span" class="card-title">
-        上传自定义证书 {{ uploadTarget?.domain ?? '' }}
+        {{ $t('上传自定义证书') }} {{ uploadTarget?.domain ?? '' }}
         <InfoTip
-          text="上传后会覆盖该域名当前的证书文件，并把证书方式切换为「自定义上传」——不会自动续签，到期前需要重新上传。&#10;证书 SAN 需覆盖主域名与附加域名（支持 *.example.com）；私钥支持 PKCS#8 / PKCS#1 / SEC1，并会校验证书与私钥是否匹配，校验失败不会改动现有证书。"
+          :text="$t('上传后会覆盖该域名当前的证书文件，并把证书方式切换为「自定义上传」——不会自动续签，到期前需要重新上传。\n证书 SAN 需覆盖主域名与附加域名（支持 *.example.com）；私钥支持 PKCS#8 / PKCS#1 / SEC1，并会校验证书与私钥是否匹配，校验失败不会改动现有证书。')"
         />
       </n-el>
     </template>
     <n-el class="upload-block">
-      <n-el class="upload-label">证书链（PEM，叶子证书在前）</n-el>
+      <n-el class="upload-label">{{ $t('证书链（PEM，叶子证书在前）') }}</n-el>
       <n-el class="upload-row">
-        <n-button size="small" @click="uploadCertFileInput?.click()">选择证书文件</n-button>
+        <n-button size="small" @click="uploadCertFileInput?.click()">{{ $t('选择证书文件') }}</n-button>
         <n-text :depth="3" class="upload-name">
           {{ uploadCertFileName || '未选择（.pem / .crt）' }}
         </n-text>
@@ -107,9 +109,9 @@ defineExpose({ open })
       </n-el>
     </n-el>
     <n-el class="upload-block">
-      <n-el class="upload-label">私钥（PEM，PKCS#8 / PKCS#1 / SEC1）</n-el>
+      <n-el class="upload-label">{{ $t('私钥（PEM，PKCS#8 / PKCS#1 / SEC1）') }}</n-el>
       <n-el class="upload-row">
-        <n-button size="small" @click="uploadKeyFileInput?.click()">选择私钥文件</n-button>
+        <n-button size="small" @click="uploadKeyFileInput?.click()">{{ $t('选择私钥文件') }}</n-button>
         <n-text :depth="3" class="upload-name">
           {{ uploadKeyFileName || '未选择（.pem / .key）' }}
         </n-text>
@@ -124,8 +126,8 @@ defineExpose({ open })
     </n-el>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="uploadTarget = null">取消</n-button>
-        <n-button type="primary" :loading="uploading" @click="confirmUpload">上传并应用</n-button>
+        <n-button @click="uploadTarget = null">{{ $t('取消') }}</n-button>
+        <n-button type="primary" :loading="uploading" @click="confirmUpload">{{ $t('上传并应用') }}</n-button>
       </n-space>
     </template>
   </n-modal>

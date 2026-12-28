@@ -15,6 +15,8 @@ import type { DataTableColumns, SelectOption } from 'naive-ui'
 import { errorMessage, http } from '../api/http'
 import type { DomainView, EventRow } from '../api/types'
 import InfoTip from '../components/InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const PAGE_SIZE = 200
 const MAX_EVENTS = 500
@@ -28,22 +30,22 @@ const level = ref<'all' | 'info' | 'warn' | 'error'>('all')
 const domainFilter = ref<number>(0)
 let timer: number | undefined
 
-const levelOptions: SelectOption[] = [
-  { label: '全部级别', value: 'all' },
-  { label: '信息', value: 'info' },
-  { label: '警告', value: 'warn' },
-  { label: '错误', value: 'error' },
-]
+const levelOptions = computed<SelectOption[]>(() => [
+  { label: t('全部级别'), value: 'all' },
+  { label: t('信息'), value: 'info' },
+  { label: t('警告'), value: 'warn' },
+  { label: t('错误'), value: 'error' },
+])
 
 const domainOptions = computed<SelectOption[]>(() => [
-  { label: '全部域名', value: 0 },
+  { label: t('全部域名'), value: 0 },
   ...domains.value.map((domain) => ({ label: domain.domain, value: domain.id })),
 ])
 
 function levelLabel(value: string): string {
-  if (value === 'error') return '错误'
-  if (value === 'warn') return '警告'
-  return '信息'
+  if (value === 'error') return t('错误')
+  if (value === 'warn') return t('警告')
+  return t('信息')
 }
 
 function levelType(value: string): 'default' | 'info' | 'warning' | 'error' {
@@ -89,7 +91,7 @@ async function refresh(silent = false) {
     hasMore.value = data.length === limit && limit < MAX_EVENTS
     loadError.value = ''
   } catch (error) {
-    loadError.value = errorMessage(error, '加载事件失败')
+    loadError.value = errorMessage(error, t('加载事件失败'))
   } finally {
     loading.value = false
   }
@@ -106,7 +108,7 @@ async function loadMore() {
     hasMore.value = data.length === PAGE_SIZE
     loadError.value = ''
   } catch (error) {
-    loadError.value = errorMessage(error, '加载更多事件失败')
+    loadError.value = errorMessage(error, t('加载更多事件失败'))
   } finally {
     loadingMore.value = false
   }
@@ -169,13 +171,12 @@ onUnmounted(() => {
     <n-card>
       <template #header>
         <n-el tag="span" class="card-title">
-          日志列表
-          <InfoTip text="记录配置应用、证书签发 / 上传、frpc 启停与域名变更等事件。
-每 15 秒自动刷新；一次最多加载 500 条，可按级别与域名筛选。" />
+          {{ $t('日志列表') }}
+          <InfoTip :text="$t('记录配置应用、证书签发 / 上传、frpc 启停与域名变更等事件。\n每 15 秒自动刷新；一次最多加载 500 条，可按级别与域名筛选。')" />
         </n-el>
       </template>
       <template #header-extra>
-        <n-button size="small" :loading="loading" @click="refresh()">刷新</n-button>
+        <n-button size="small" :loading="loading" @click="refresh()">{{ $t('刷新') }}</n-button>
       </template>
 
       <n-alert v-if="loadError" type="error" :title="loadError" style="margin-bottom: 16px" />
@@ -209,13 +210,13 @@ onUnmounted(() => {
         :max-height="580"
       >
         <template #empty>
-          <n-empty description="暂无事件" />
+          <n-empty :description="$t('暂无事件')" />
         </template>
       </n-data-table>
 
       <n-el v-if="events.length > 0" class="events-footer">
         <n-button v-if="hasMore" size="small" :loading="loadingMore" @click="loadMore">
-          加载更早
+          {{ $t('加载更早') }}
         </n-button>
         <n-text depth="3">
           {{ hasMore ? `已显示最近 ${events.length} 条` : `已加载全部 ${events.length} 条` }}

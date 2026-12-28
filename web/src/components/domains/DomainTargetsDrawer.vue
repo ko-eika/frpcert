@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, reactive, ref } from 'vue'
+import { computed, h, reactive, ref } from 'vue'
 import { NButton, NSpace, NSwitch, NTag, NText, useMessage } from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import { errorMessage, http } from '../../api/http'
@@ -13,6 +13,8 @@ import type {
 } from '../../api/types'
 import { formatTime } from '../../utils/format'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ changed: [] }>()
 const message = useMessage()
@@ -24,12 +26,12 @@ const targetsError = ref('')
 const syncingNow = ref(false)
 const lastResults = ref<TargetSyncResult[]>([])
 
-const targetKindOptions: { label: string; value: DeployTargetKind }[] = [
-  { label: '阿里云 CDN', value: 'aliyun_cdn' },
-  { label: '阿里云 SLB', value: 'aliyun_slb' },
-  { label: '腾讯云 CDN', value: 'tencent_cdn' },
-  { label: '腾讯云 CLB', value: 'tencent_clb' },
-]
+const targetKindOptions = computed<{ label: string; value: DeployTargetKind }[]>(() => [
+  { label: t('阿里云 CDN'), value: 'aliyun_cdn' },
+  { label: t('阿里云 SLB'), value: 'aliyun_slb' },
+  { label: t('腾讯云 CDN'), value: 'tencent_cdn' },
+  { label: t('腾讯云 CLB'), value: 'tencent_clb' },
+])
 
 interface TargetForm {
   kind: DeployTargetKind
@@ -66,11 +68,11 @@ const removingTarget = ref(false)
 function targetStatusLabel(status: string): string {
   switch (status) {
     case 'ok':
-      return '已同步'
+      return t('已同步')
     case 'error':
-      return '同步失败'
+      return t('同步失败')
     default:
-      return '待同步'
+      return t('待同步')
   }
 }
 
@@ -87,7 +89,7 @@ async function loadTargets(domainId: number) {
     targets.value = data
     targetsError.value = ''
   } catch (error) {
-    targetsError.value = errorMessage(error, '加载同步目标失败')
+    targetsError.value = errorMessage(error, t('加载同步目标失败'))
   } finally {
     targetsLoading.value = false
   }
@@ -161,7 +163,7 @@ function buildTargetConfig(): DeployTargetPayload['config'] | null {
   if (kind === 'aliyun_cdn' || kind === 'tencent_cdn') {
     const domain = targetForm.domain.trim()
     if (!domain) {
-      message.warning('请填写加速域名')
+      message.warning(t('请填写加速域名'))
       return null
     }
     return { domain }
@@ -171,15 +173,15 @@ function buildTargetConfig(): DeployTargetPayload['config'] | null {
     const load_balancer_id = targetForm.load_balancer_id.trim()
     const port = targetForm.listener_port
     if (!region_id) {
-      message.warning('请填写地域 ID（例如 cn-hangzhou）')
+      message.warning(t('请填写地域 ID（例如 cn-hangzhou）'))
       return null
     }
     if (!load_balancer_id) {
-      message.warning('请填写 SLB 实例 ID（例如 lb-xxxxxxxx）')
+      message.warning(t('请填写 SLB 实例 ID（例如 lb-xxxxxxxx）'))
       return null
     }
     if (port === null || !Number.isInteger(port) || port < 1 || port > 65535) {
-      message.warning('HTTPS 监听端口需为 1 - 65535 的整数')
+      message.warning(t('HTTPS 监听端口需为 1 - 65535 的整数'))
       return null
     }
     return { region_id, load_balancer_id, listener_port: port }
@@ -188,15 +190,15 @@ function buildTargetConfig(): DeployTargetPayload['config'] | null {
   const load_balancer_id = targetForm.load_balancer_id.trim()
   const listener_id = targetForm.listener_id.trim()
   if (!region) {
-    message.warning('请填写地域（例如 ap-guangzhou）')
+    message.warning(t('请填写地域（例如 ap-guangzhou）'))
     return null
   }
   if (!load_balancer_id) {
-    message.warning('请填写 CLB 实例 ID（例如 lb-xxxxxxxx）')
+    message.warning(t('请填写 CLB 实例 ID（例如 lb-xxxxxxxx）'))
     return null
   }
   if (!listener_id) {
-    message.warning('请填写监听器 ID（例如 lbl-xxxxxxxx）')
+    message.warning(t('请填写监听器 ID（例如 lbl-xxxxxxxx）'))
     return null
   }
   return { region, load_balancer_id, listener_id }
@@ -218,15 +220,15 @@ async function saveTarget() {
   try {
     if (editingTargetId.value === null) {
       await http.post(`/domains/${domain.id}/targets`, payload)
-      message.success('同步目标已添加')
+      message.success(t('同步目标已添加'))
     } else {
       await http.put(`/domains/${domain.id}/targets/${editingTargetId.value}`, payload)
-      message.success('同步目标已保存')
+      message.success(t('同步目标已保存'))
     }
     targetEditorOpen.value = false
     await loadTargets(domain.id)
   } catch (error) {
-    message.error(errorMessage(error, '保存同步目标失败'))
+    message.error(errorMessage(error, t('保存同步目标失败')))
   } finally {
     targetSaving.value = false
   }
@@ -246,7 +248,7 @@ async function toggleTarget(target: DeployTargetView, enabled: boolean) {
     await http.put(`/domains/${domain.id}/targets/${target.id}`, payload)
     await loadTargets(domain.id)
   } catch (error) {
-    message.error(errorMessage(error, '切换同步目标状态失败'))
+    message.error(errorMessage(error, t('切换同步目标状态失败')))
     await loadTargets(domain.id)
   }
 }
@@ -266,11 +268,11 @@ async function confirmRemoveTarget() {
   removingTarget.value = true
   try {
     await http.delete(`/domains/${domain.id}/targets/${target.id}`)
-    message.success('同步目标已删除')
+    message.success(t('同步目标已删除'))
     targetToDelete.value = null
     await loadTargets(domain.id)
   } catch (error) {
-    message.error(errorMessage(error, '删除同步目标失败'))
+    message.error(errorMessage(error, t('删除同步目标失败')))
   } finally {
     removingTarget.value = false
   }
@@ -285,18 +287,18 @@ async function syncTargetsNow() {
     targets.value = data.targets
     lastResults.value = data.results
     if (data.results.length === 0) {
-      message.info('没有启用的同步目标')
+      message.info(t('没有启用的同步目标'))
     } else {
       const okCount = data.results.filter((item) => item.ok).length
       if (okCount === data.results.length) {
-        message.success(`已同步 ${okCount} 个目标`)
+        message.success(t('已同步 {0} 个目标', [okCount]))
       } else {
-        message.warning(`同步完成：成功 ${okCount} 个，失败 ${data.results.length - okCount} 个`)
+        message.warning(t('同步完成：成功 {0} 个，失败 {1} 个', [okCount, data.results.length - okCount]))
       }
     }
     emit('changed')
   } catch (error) {
-    message.error(errorMessage(error, '触发同步失败'))
+    message.error(errorMessage(error, t('触发同步失败')))
   } finally {
     syncingNow.value = false
   }
@@ -407,26 +409,25 @@ defineExpose({ open })
   >
     <n-drawer-content :title="`证书同步目标 · ${targetsDomain?.domain ?? ''}`" closable>
       <n-alert type="info" :bordered="false" style="margin-bottom: 12px">
-        证书签发、续签或上传成功后，会自动把最新证书同步到下面启用的目标；也可以点「立即同步」手动触发。
-        阿里云目标需要阿里云 AK/SK，腾讯云目标需要腾讯云 SecretId / SecretKey；在
+        {{ $t('证书签发、续签或上传成功后，会自动把最新证书同步到下面启用的目标；也可以点「立即同步」手动触发。 阿里云目标需要阿里云 AK/SK，腾讯云目标需要腾讯云 SecretId / SecretKey；在') }}
         <router-link to="/settings" style="text-decoration: underline"
-          >系统设置 → 云平台 API 凭证</router-link
+          >{{ $t('系统设置 → 云平台 API 凭证') }}</router-link
         >
-        里填写并保存后立即生效（也可用 .env 兜底）。
+        {{ $t('里填写并保存后立即生效（也可用 .env 兜底）。') }}
       </n-alert>
       <n-el class="target-toolbar">
         <n-space :size="8" align="center">
-          <n-button size="small" type="primary" @click="openCreateTarget">新增同步目标</n-button>
+          <n-button size="small" type="primary" @click="openCreateTarget">{{ $t('新增同步目标') }}</n-button>
           <n-button
             size="small"
             :loading="syncingNow"
             :disabled="targets.length === 0"
             @click="syncTargetsNow"
           >
-            立即同步
+            {{ $t('立即同步') }}
           </n-button>
           <n-button size="small" quaternary :loading="targetsLoading" @click="refreshTargets">
-            刷新
+            {{ $t('刷新') }}
           </n-button>
         </n-space>
       </n-el>
@@ -437,7 +438,7 @@ defineExpose({ open })
         :bordered="false"
         style="margin-bottom: 12px"
       >
-        <template #header>最近一次手动同步结果</template>
+        <template #header>{{ $t('最近一次手动同步结果') }}</template>
         <n-el v-for="item in lastResults" :key="item.target_id" class="sync-result-row">
           <n-el tag="span">
             {{ item.kind_label }}{{ item.name ? ` · ${item.name}` : '' }}：
@@ -458,7 +459,7 @@ defineExpose({ open })
         size="small"
       >
         <template #empty>
-          <n-empty description="还没有同步目标；新增后会在证书更新时自动同步" />
+          <n-empty :description="$t('还没有同步目标；新增后会在证书更新时自动同步')" />
         </template>
       </n-data-table>
     </n-drawer-content>
@@ -473,22 +474,22 @@ defineExpose({ open })
     @update:show="(show: boolean) => (targetEditorOpen = show)"
   >
     <n-form label-placement="top" @submit.prevent="saveTarget">
-      <n-form-item label="目标类型" required>
+      <n-form-item :label="$t('目标类型')" required>
         <n-select v-model:value="targetForm.kind" :options="targetKindOptions" />
       </n-form-item>
       <n-form-item>
         <template #label>
-          名称（选填）
-          <InfoTip text="仅用于列表识别，例如「主站 CDN」。" />
+          {{ $t('名称（选填）') }}
+          <InfoTip :text="$t('仅用于列表识别，例如「主站 CDN」。')" />
         </template>
-        <n-input v-model:value="targetForm.name" placeholder="例如：主站 CDN" />
+        <n-input v-model:value="targetForm.name" :placeholder="$t('例如：主站 CDN')" />
       </n-form-item>
 
       <template v-if="targetForm.kind === 'aliyun_cdn' || targetForm.kind === 'tencent_cdn'">
         <n-form-item required>
           <template #label>
-            加速域名
-            <InfoTip text="已在对应云平台接入 CDN 的加速域名，例如 cdn.example.com。" />
+            {{ $t('加速域名') }}
+            <InfoTip :text="$t('已在对应云平台接入 CDN 的加速域名，例如 cdn.example.com。')" />
           </template>
           <n-input v-model:value="targetForm.domain" placeholder="cdn.example.com" />
         </n-form-item>
@@ -497,23 +498,23 @@ defineExpose({ open })
       <template v-else-if="targetForm.kind === 'aliyun_slb'">
         <n-form-item required>
           <template #label>
-            地域 ID
-            <InfoTip text="SLB 实例所在地域 ID，例如 cn-hangzhou、cn-shanghai。" />
+            {{ $t('地域 ID') }}
+            <InfoTip :text="$t('SLB 实例所在地域 ID，例如 cn-hangzhou、cn-shanghai。')" />
           </template>
           <n-input v-model:value="targetForm.region_id" placeholder="cn-hangzhou" />
         </n-form-item>
         <n-form-item required>
           <template #label>
-            SLB 实例 ID
-            <InfoTip text="负载均衡实例 ID，在阿里云 SLB 控制台查看，形如 lb-xxxxxxxx。" />
+            {{ $t('SLB 实例 ID') }}
+            <InfoTip :text="$t('负载均衡实例 ID，在阿里云 SLB 控制台查看，形如 lb-xxxxxxxx。')" />
           </template>
           <n-input v-model:value="targetForm.load_balancer_id" placeholder="lb-xxxxxxxx" />
         </n-form-item>
         <n-form-item required>
           <template #label>
-            HTTPS 监听端口
+            {{ $t('HTTPS 监听端口') }}
             <InfoTip
-              text="要绑定证书的 HTTPS 监听端口，例如 443；同步时会自动创建或替换服务器证书并设置到该监听。"
+              :text="$t('要绑定证书的 HTTPS 监听端口，例如 443；同步时会自动创建或替换服务器证书并设置到该监听。')"
             />
           </template>
           <n-input-number
@@ -528,42 +529,42 @@ defineExpose({ open })
       <template v-else>
         <n-form-item required>
           <template #label>
-            地域
-            <InfoTip text="CLB 实例所在地域，例如 ap-guangzhou、ap-shanghai。" />
+            {{ $t('地域') }}
+            <InfoTip :text="$t('CLB 实例所在地域，例如 ap-guangzhou、ap-shanghai。')" />
           </template>
           <n-input v-model:value="targetForm.region" placeholder="ap-guangzhou" />
         </n-form-item>
         <n-form-item required>
           <template #label>
-            CLB 实例 ID
-            <InfoTip text="负载均衡实例 ID，在腾讯云 CLB 控制台查看，形如 lb-xxxxxxxx。" />
+            {{ $t('CLB 实例 ID') }}
+            <InfoTip :text="$t('负载均衡实例 ID，在腾讯云 CLB 控制台查看，形如 lb-xxxxxxxx。')" />
           </template>
           <n-input v-model:value="targetForm.load_balancer_id" placeholder="lb-xxxxxxxx" />
         </n-form-item>
         <n-form-item required>
           <template #label>
-            监听器 ID
-            <InfoTip text="要绑定证书的 HTTPS 监听器 ID，形如 lbl-xxxxxxxx。" />
+            {{ $t('监听器 ID') }}
+            <InfoTip :text="$t('要绑定证书的 HTTPS 监听器 ID，形如 lbl-xxxxxxxx。')" />
           </template>
           <n-input v-model:value="targetForm.listener_id" placeholder="lbl-xxxxxxxx" />
         </n-form-item>
       </template>
 
-      <n-form-item label="启用">
+      <n-form-item :label="$t('启用')">
         <n-switch v-model:value="targetForm.enabled" />
       </n-form-item>
       <n-form-item>
         <template #label>
-          保存后立即同步
-          <InfoTip text="仅在目标启用时生效：证书文件存在时把当前证书同步到该目标。" />
+          {{ $t('保存后立即同步') }}
+          <InfoTip :text="$t('仅在目标启用时生效：证书文件存在时把当前证书同步到该目标。')" />
         </template>
         <n-switch v-model:value="targetForm.sync" :disabled="!targetForm.enabled" />
       </n-form-item>
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="targetEditorOpen = false">取消</n-button>
-        <n-button type="primary" :loading="targetSaving" @click="saveTarget">保存</n-button>
+        <n-button @click="targetEditorOpen = false">{{ $t('取消') }}</n-button>
+        <n-button type="primary" :loading="targetSaving" @click="saveTarget">{{ $t('保存') }}</n-button>
       </n-space>
     </template>
   </n-modal>
@@ -577,13 +578,13 @@ defineExpose({ open })
     @update:show="onTargetDeleteModalShow"
   >
     <n-el tag="p" class="modal-text">
-      删除后不会再自动同步到该目标（{{ targetToDelete?.summary ?? '' }}）；已部署到云平台的证书不受影响。
+      {{ $t('删除后不会再自动同步到该目标（') }}{{ targetToDelete?.summary ?? '' }}{{ $t('）；已部署到云平台的证书不受影响。') }}
     </n-el>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="targetToDelete = null">取消</n-button>
+        <n-button @click="targetToDelete = null">{{ $t('取消') }}</n-button>
         <n-button type="error" :loading="removingTarget" @click="confirmRemoveTarget">
-          删除
+          {{ $t('删除') }}
         </n-button>
       </n-space>
     </template>

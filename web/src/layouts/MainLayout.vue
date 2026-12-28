@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, h, onMounted, onUnmounted, ref } from 'vue'
+import { computed, h, onMounted, onUnmounted, ref, type VNodeChild } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import type { DropdownOption } from 'naive-ui'
 import {
   NAvatar,
   NDropdown,
@@ -15,12 +17,23 @@ import {
 } from 'naive-ui'
 import type { MenuOption } from 'naive-ui'
 import { errorMessage } from '../api/http'
+import { useAppStore, type ThemeMode } from '../stores/app'
 import { useAuthStore } from '../stores/auth'
+import {
+  THEME_COLORS,
+  contrastTextFor,
+  normalizeHexColor,
+  themeColorSwatch,
+  type ThemeColorKey,
+} from '../theme'
+import type { AppLocale } from '../i18n'
 import InfoTip from '../components/InfoTip.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const app = useAppStore()
 const message = useMessage()
 
 /** 用内联 SVG 路径作为菜单图标（颜色跟随菜单文字 currentColor）。 */
@@ -52,46 +65,161 @@ const icons = {
 
 const menuOptions: MenuOption[] = [
   {
-    label: () => h(RouterLink, { to: { name: 'overview' } }, { default: () => '首页' }),
+    label: () => h(RouterLink, { to: { name: 'overview' } }, { default: () => t('首页') }),
     key: 'overview',
     icon: icons.overview,
   },
   {
-    label: () => h(RouterLink, { to: { name: 'domains' } }, { default: () => '域名管理' }),
+    label: () => h(RouterLink, { to: { name: 'domains' } }, { default: () => t('域名管理') }),
     key: 'domains',
     icon: icons.domains,
   },
   {
-    label: () => h(RouterLink, { to: { name: 'frpc' } }, { default: () => '穿透服务' }),
+    label: () => h(RouterLink, { to: { name: 'frpc' } }, { default: () => t('穿透服务') }),
     key: 'frpc',
     icon: icons.frpc,
   },
   {
-    label: () => h(RouterLink, { to: { name: 'nginx' } }, { default: () => '反代服务' }),
+    label: () => h(RouterLink, { to: { name: 'nginx' } }, { default: () => t('反代服务') }),
     key: 'nginx',
     icon: icons.nginx,
   },
   {
-    label: () => h(RouterLink, { to: { name: 'settings' } }, { default: () => '系统设置' }),
+    label: () => h(RouterLink, { to: { name: 'settings' } }, { default: () => t('系统设置') }),
     key: 'settings',
     icon: icons.settings,
   },
   {
-    label: () => h(RouterLink, { to: { name: 'events' } }, { default: () => '日志列表' }),
+    label: () => h(RouterLink, { to: { name: 'events' } }, { default: () => t('日志列表') }),
     key: 'events',
     icon: icons.events,
   },
   {
-    label: () => h(RouterLink, { to: { name: 'help' } }, { default: () => '使用帮助' }),
+    label: () => h(RouterLink, { to: { name: 'help' } }, { default: () => t('使用帮助') }),
     key: 'help',
     icon: icons.help,
   },
 ]
 
-const userOptions = [{ label: '退出登录', key: 'logout' }]
 const activeKey = computed(() => (typeof route.name === 'string' ? route.name : 'overview'))
-const pageTitle = computed(() => (typeof route.meta.title === 'string' ? route.meta.title : ''))
-const pageDesc = computed(() => (typeof route.meta.desc === 'string' ? route.meta.desc : ''))
+const pageTitle = computed(() => {
+  const title = typeof route.meta.title === 'string' ? route.meta.title : ''
+  return title ? t(title) : ''
+})
+const pageDesc = computed(() => {
+  const desc = typeof route.meta.desc === 'string' ? route.meta.desc : ''
+  return desc ? t(desc) : ''
+})
+
+// ---------- 外观设置：语言 / 深浅主题 / 主题配色 ----------
+const showCustomColor = ref(false)
+const customDraft = ref<string | null>('#047857')
+const customSwatches = Object.values(THEME_COLORS).map((item) => item.primary)
+const customDraftNormalized = computed(
+  () => normalizeHexColor(customDraft.value) ?? '',
+)
+
+function optionLabel(text: string, selected: boolean) {
+  return () =>
+    h('div', { class: 'appearance-option' }, [
+      h('span', { class: 'appearance-option-label' }, text),
+      selected
+        ? h('span', { class: 'appearance-option-check', 'aria-hidden': 'true' }, '✓')
+        : null,
+    ])
+}
+
+function colorIcon(color: ThemeColorKey | string): VNodeChild {
+  return h('span', { class: 'appearance-color-icon' }, [
+    h('span', {
+      class: 'appearance-color-swatch',
+      style: `background:${themeColorSwatch(color)}`,
+    }),
+  ])
+}
+
+function openCustomColor() {
+  customDraft.value = themeColorSwatch(app.color)
+  showCustomColor.value = true
+}
+
+function applyCustomColor() {
+  const hex = normalizeHexColor(customDraft.value)
+  if (!hex) {
+    message.warning(t('请输入合法的十六进制颜色，例如 #2563eb'))
+    return
+  }
+  app.setColor(hex)
+  showCustomColor.value = false
+}
+
+const userOptions = computed<DropdownOption[]>(() => {
+  const modeKeys: ThemeMode[] = ['auto', 'dark', 'light']
+  const colorKeys = Object.keys(THEME_COLORS) as ThemeColorKey[]
+  const modeLabel = (mode: ThemeMode) =>
+    t(
+      mode === 'auto'
+        ? '跟随系统'
+        : mode === 'dark'
+          ? '深色模式'
+          : '浅色模式',
+    )
+  const colorLabel = (key: ThemeColorKey) => {
+    const names: Record<ThemeColorKey, string> = {
+      green: '森林绿',
+      blue: '海洋蓝',
+      cyan: '青色',
+      amber: '琥珀橙',
+      red: '中国红',
+      violet: '紫罗兰',
+      pink: '樱花粉',
+      slate: '石墨灰',
+    }
+    return t(names[key])
+  }
+  return [
+    {
+      key: 'locale',
+      label: t('界面语言'),
+      children: [
+        {
+          key: 'locale:zh-CN',
+          label: optionLabel(t('简体中文'), app.locale === 'zh-CN'),
+        },
+        {
+          key: 'locale:en',
+          label: optionLabel('English', app.locale === 'en'),
+        },
+      ],
+    },
+    {
+      key: 'mode',
+      label: t('主题模式'),
+      children: modeKeys.map((mode) => ({
+        key: `mode:${mode}`,
+        label: optionLabel(modeLabel(mode), app.mode === mode),
+      })),
+    },
+    {
+      key: 'color',
+      label: t('主题配色'),
+      children: [
+        ...colorKeys.map((key) => ({
+          key: `color:${key}`,
+          label: optionLabel(colorLabel(key), app.color === key),
+          icon: () => colorIcon(key),
+        })),
+        {
+          key: 'color:custom',
+          label: optionLabel(t('自定义颜色'), app.isCustomColor),
+          icon: () => colorIcon(app.color),
+        },
+      ],
+    },
+    { type: 'divider', key: 'divider' },
+    { key: 'logout', label: t('退出登录') },
+  ]
+})
 
 // 窄屏自动折叠侧边栏为图标栏
 const collapsed = ref(false)
@@ -111,13 +239,27 @@ onUnmounted(() => {
 })
 
 async function onUserSelect(key: string) {
+  const [group, value] = key.split(':')
+  if (group === 'mode') {
+    app.setMode(value as ThemeMode)
+    return
+  }
+  if (group === 'color') {
+    if (value === 'custom') openCustomColor()
+    else app.setColor(value as ThemeColorKey)
+    return
+  }
+  if (group === 'locale') {
+    app.setLocale(value as AppLocale)
+    return
+  }
   if (key !== 'logout') return
   try {
     await auth.logout()
-    message.success('已退出登录')
+    message.success(t('已退出登录'))
     await router.replace({ name: 'login' })
   } catch (error) {
-    message.error(errorMessage(error, '退出登录失败'))
+    message.error(errorMessage(error, t('退出登录失败')))
     if (!auth.authenticated) await router.replace({ name: 'login' })
   }
 }
@@ -145,7 +287,7 @@ async function onUserSelect(key: string) {
           </n-el>
           <n-el class="brand-text">
             <n-el class="brand-name">FrpCert</n-el>
-            <n-el class="brand-sub">证书 · HTTPS 隧道</n-el>
+            <n-el class="brand-sub">{{ t('证书 · HTTPS 隧道') }}</n-el>
           </n-el>
         </n-el>
 
@@ -169,8 +311,14 @@ async function onUserSelect(key: string) {
             <InfoTip v-if="pageDesc" :text="pageDesc" :size="16" placement="bottom-start" />
           </n-el>
         </n-el>
-        <n-dropdown :options="userOptions" trigger="click" @select="onUserSelect">
-          <n-el tag="button" type="button" class="user-btn">
+        <n-dropdown
+          class="user-menu"
+          :options="userOptions"
+          trigger="click"
+          placement="bottom-end"
+          @select="onUserSelect"
+        >
+          <n-el tag="button" type="button" class="user-btn" :aria-label="t('账户与外观设置')">
             <n-avatar round :size="28" color="var(--fc-primary-soft)" style="color: var(--fc-primary); font-weight: 600">
               {{ auth.username.slice(0, 1).toUpperCase() || '?' }}
             </n-avatar>
@@ -188,6 +336,50 @@ async function onUserSelect(key: string) {
         </n-el>
       </n-layout-content>
     </n-layout>
+
+    <!-- 自定义主题色 -->
+    <n-modal
+      v-model:show="showCustomColor"
+      preset="card"
+      :title="t('自定义主题色')"
+      :style="{ width: 'min(400px, calc(100vw - 32px))' }"
+    >
+      <n-el class="custom-theme-color">
+        <n-text depth="3" class="custom-theme-hint">
+          {{ t('输入任意十六进制颜色，作为整个面板的主色，自动推导悬停、按下与浅底文字色。') }}
+        </n-text>
+        <n-color-picker
+          v-model:value="customDraft"
+          :show-alpha="false"
+          :modes="['hex']"
+          :swatches="customSwatches"
+        />
+        <n-el class="custom-theme-preview">
+          <n-el
+            class="custom-theme-preview-swatch"
+            :style="{
+              background: customDraftNormalized || '#047857',
+              color: contrastTextFor(customDraftNormalized || '#047857'),
+              textShadow: 'none',
+            }"
+          >
+            Aa
+          </n-el>
+          <n-el class="custom-theme-preview-meta">
+            <n-el tag="strong">{{ customDraftNormalized || '—' }}</n-el>
+            <n-el tag="span">{{ t('预览') }}</n-el>
+          </n-el>
+        </n-el>
+      </n-el>
+      <template #footer>
+        <n-space justify="end" :size="12">
+          <n-button @click="showCustomColor = false">{{ t('取消') }}</n-button>
+          <n-button type="primary" :disabled="!customDraftNormalized" @click="applyCustomColor">
+            {{ t('应用') }}
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
   </n-layout>
 </template>
 
@@ -380,5 +572,63 @@ async function onUserSelect(key: string) {
   .page-container {
     padding: 14px 12px 32px;
   }
+}
+
+.custom-theme-color {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.custom-theme-color :deep(.n-color-picker) {
+  width: 100%;
+}
+
+.custom-theme-hint {
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.custom-theme-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--fc-border);
+  border-radius: 12px;
+  background: var(--fc-surface-soft);
+}
+
+.custom-theme-preview-swatch {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.custom-theme-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.custom-theme-preview-meta strong {
+  color: var(--fc-text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-theme-preview-meta span {
+  color: var(--fc-text-tertiary);
+  font-size: 11px;
 }
 </style>

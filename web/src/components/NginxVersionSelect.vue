@@ -18,6 +18,8 @@ import type {
   NginxVersionEntry,
   NginxVersionsView,
 } from '../api/types'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ (e: 'changed'): void }>()
 const message = useMessage()
@@ -72,7 +74,7 @@ async function loadVersions() {
     versions.value = data
     versionsError.value = ''
   } catch (error) {
-    versionsError.value = errorMessage(error, '加载 nginx 版本列表失败')
+    versionsError.value = errorMessage(error, t('加载 nginx 版本列表失败'))
   } finally {
     versionsLoading.value = false
   }
@@ -155,7 +157,7 @@ async function selectVersion(version: string) {
     emit('changed')
     scheduleRefresh([900, 2400, 4500])
   } catch (error) {
-    message.error(errorMessage(error, '切换 nginx 版本失败'))
+    message.error(errorMessage(error, t('切换 nginx 版本失败')))
     // 若当前页面正经过内置 nginx，请求可能在服务端重启时被切断；稍后刷新状态确认真实结果
     scheduleRefresh([1500, 3500])
     await loadVersions()
@@ -177,7 +179,7 @@ async function installVersion(version: string, useAfter: boolean) {
     versions.value = data
     versionsError.value = ''
   } catch (error) {
-    message.error(errorMessage(error, `下载 nginx ${version} 失败`))
+    message.error(errorMessage(error, t('下载 nginx {0} 失败', [version])))
     busyKey.value = null
     return
   }
@@ -185,17 +187,17 @@ async function installVersion(version: string, useAfter: boolean) {
     try {
       const { data } = await http.put<NginxVersionsView>('/nginx/version', { version })
       versions.value = data
-      message.success(`nginx ${version} 已安装并切换使用`)
+      message.success(t('nginx {0} 已安装并切换使用', [version]))
       open.value = false
       emit('changed')
       scheduleRefresh([900, 2400, 4500])
     } catch (error) {
-      message.error(errorMessage(error, '安装成功，但切换 nginx 版本失败'))
+      message.error(errorMessage(error, t('安装成功，但切换 nginx 版本失败')))
       scheduleRefresh([1500, 3500])
       await loadVersions()
     }
   } else {
-    message.success(`nginx ${version} 已下载并安装，可在托管版本列表中选择使用`)
+    message.success(t('nginx {0} 已下载并安装，可在托管版本列表中选择使用', [version]))
     customVersion.value = ''
     emit('changed')
   }
@@ -205,7 +207,7 @@ async function installVersion(version: string, useAfter: boolean) {
 function installCustom() {
   const version = customVersion.value.trim()
   if (!version) {
-    message.warning('请输入要下载的 nginx 版本号，例如 1.30.9')
+    message.warning(t('请输入要下载的 nginx 版本号，例如 1.30.9'))
     return
   }
   void installVersion(version, false)
@@ -216,10 +218,10 @@ async function doUninstall(entry: NginxVersionEntry) {
   try {
     const { data } = await http.delete<NginxVersionsView>(`/nginx/versions/${entry.version}`)
     versions.value = data
-    message.success(`已删除 nginx ${entry.version}`)
+    message.success(t('已删除 nginx {0}', [entry.version]))
     emit('changed')
   } catch (error) {
-    message.error(errorMessage(error, '删除 nginx 版本失败'))
+    message.error(errorMessage(error, t('删除 nginx 版本失败')))
     await loadVersions()
   } finally {
     busyKey.value = null
@@ -257,7 +259,7 @@ function addBase(url?: string) {
   const value = (url ?? newBase.value).trim()
   if (!value) return
   if (sourceBases.value.includes(value.replace(/\/+$/, ''))) {
-    message.warning('该下载源已在列表中')
+    message.warning(t('该下载源已在列表中'))
     return
   }
   sourceBases.value = [...sourceBases.value, value]
@@ -289,12 +291,12 @@ async function saveSources() {
     })
     versions.value = data
     sourceModalOpen.value = false
-    message.success('nginx 下载源已保存')
+    message.success(t('nginx 下载源已保存'))
     available.value = null
     void loadAvailable()
     emit('changed')
   } catch (error) {
-    sourceError.value = errorMessage(error, '保存下载源失败')
+    sourceError.value = errorMessage(error, t('保存下载源失败'))
   } finally {
     sourceSaving.value = false
   }
@@ -344,11 +346,11 @@ onUnmounted(() => {
     <n-el class="menu">
       <n-el class="menu-head">
         <n-el>
-          <n-el class="menu-title">nginx 版本</n-el>
-          <n-el class="menu-sub">选择后重启 nginx 生效；若当前正通过内置 nginx 访问面板，连接会短暂中断后自动恢复</n-el>
+          <n-el class="menu-title">{{ $t('nginx 版本') }}</n-el>
+          <n-el class="menu-sub">{{ $t('选择后重启 nginx 生效；若当前正通过内置 nginx 访问面板，连接会短暂中断后自动恢复') }}</n-el>
         </n-el>
         <n-button quaternary size="tiny" :loading="versionsLoading" @click="reloadAll">
-          刷新
+          {{ $t('刷新') }}
         </n-button>
       </n-el>
 
@@ -365,19 +367,18 @@ onUnmounted(() => {
         :bordered="false"
         class="menu-alert"
       >
-        当前平台 {{ versions.platform }} 不支持自动下载，可手动把 nginx 放到托管目录
-        （&lt;DATA_DIR&gt;/nginx/versions/&lt;version&gt;/nginx）。
+        {{ $t('当前平台') }} {{ versions.platform }} {{ $t('不支持自动下载，可手动把 nginx 放到托管目录 （&lt;DATA_DIR&gt;/nginx/versions/&lt;version&gt;/nginx）。') }}
       </n-alert>
 
       <n-el v-if="versions" class="menu-scroll">
-        <n-el class="group-label">系统 nginx</n-el>
+        <n-el class="group-label">{{ $t('系统 nginx') }}</n-el>
         <n-el class="v-row" :class="{ active: systemActive }">
           <n-el class="v-main">
             <n-el class="v-title">
-              <n-el tag="span" class="v-name">系统 nginx</n-el>
-              <n-tag v-if="systemActive" size="tiny" type="success" :bordered="false">使用中</n-tag>
+              <n-el tag="span" class="v-name">{{ $t('系统 nginx') }}</n-el>
+              <n-tag v-if="systemActive" size="tiny" type="success" :bordered="false">{{ $t('使用中') }}</n-tag>
               <n-tag v-if="!versions.system_installed" size="tiny" type="warning" :bordered="false">
-                未检测到
+                {{ $t('未检测到') }}
               </n-tag>
             </n-el>
             <n-el class="v-meta" :title="versions.system_bin">
@@ -394,14 +395,14 @@ onUnmounted(() => {
               :disabled="busyKey !== null"
               @click="selectVersion('')"
             >
-              选用
+              {{ $t('选用') }}
             </n-button>
           </n-el>
         </n-el>
 
         <template v-if="installedEntries.length">
           <n-el class="group-label">
-            托管版本
+            {{ $t('托管版本') }}
             <n-el tag="span" class="group-count">{{ installedEntries.length }}</n-el>
           </n-el>
           <n-el
@@ -414,7 +415,7 @@ onUnmounted(() => {
               <n-el class="v-title">
                 <n-el tag="span" class="v-name">v{{ entry.version }}</n-el>
                 <n-tag v-if="entry.active" size="tiny" type="success" :bordered="false">
-                  使用中
+                  {{ $t('使用中') }}
                 </n-tag>
               </n-el>
               <n-el class="v-meta" :title="managedMeta(entry)">{{ managedMeta(entry) }}</n-el>
@@ -429,7 +430,7 @@ onUnmounted(() => {
                 :disabled="busyKey !== null"
                 @click="selectVersion(entry.version)"
               >
-                选用
+                {{ $t('选用') }}
               </n-button>
               <n-button
                 v-if="!entry.active"
@@ -439,7 +440,7 @@ onUnmounted(() => {
                 :disabled="busyKey !== null"
                 @click="uninstall(entry)"
               >
-                删除
+                {{ $t('删除') }}
               </n-button>
             </n-el>
           </n-el>
@@ -447,7 +448,7 @@ onUnmounted(() => {
 
         <template v-if="availableToInstall.length">
           <n-el class="group-label">
-            可安装版本
+            {{ $t('可安装版本') }}
             <n-tag
               v-if="available"
               size="tiny"
@@ -462,9 +463,9 @@ onUnmounted(() => {
             <n-el class="v-main">
               <n-el class="v-title">
                 <n-el tag="span" class="v-name">v{{ version }}</n-el>
-                <n-tag size="tiny" type="warning" :bordered="false">未安装</n-tag>
+                <n-tag size="tiny" type="warning" :bordered="false">{{ $t('未安装') }}</n-tag>
               </n-el>
-              <n-el class="v-meta">nginx.org 官方包 · 自动匹配平台 {{ versions.platform }}</n-el>
+              <n-el class="v-meta">{{ $t('nginx.org 官方包 · 自动匹配平台') }} {{ versions.platform }}</n-el>
             </n-el>
             <n-el class="v-actions">
               <n-button
@@ -475,19 +476,19 @@ onUnmounted(() => {
                 :disabled="busyKey !== null || !versions.download_supported"
                 @click="installVersion(version, true)"
               >
-                安装并使用
+                {{ $t('安装并使用') }}
               </n-button>
               <n-button
                 size="tiny"
                 :disabled="busyKey !== null || !versions.download_supported"
                 @click="installVersion(version, false)"
               >
-                仅安装
+                {{ $t('仅安装') }}
               </n-button>
             </n-el>
           </n-el>
         </template>
-        <n-el v-else-if="availableLoading" class="group-hint">正在获取版本列表…</n-el>
+        <n-el v-else-if="availableLoading" class="group-hint">{{ $t('正在获取版本列表…') }}</n-el>
       </n-el>
 
       <n-el class="menu-foot">
@@ -495,7 +496,7 @@ onUnmounted(() => {
           <n-input
             v-model:value="customVersion"
             size="small"
-            placeholder="手动输入版本号，例如 1.30.9"
+            :placeholder="$t('手动输入版本号，例如 1.30.9')"
             @keyup.enter="installCustom"
           />
           <n-button
@@ -505,13 +506,13 @@ onUnmounted(() => {
             :disabled="!versions?.download_supported || busyKey !== null"
             @click="installCustom"
           >
-            下载并安装
+            {{ $t('下载并安装') }}
           </n-button>
         </n-el>
         <n-el v-if="available?.message" class="foot-note warn">{{ available.message }}</n-el>
         <n-el v-if="versions" class="foot-note foot-source">
-          <n-el tag="span">平台 {{ versions.platform }} · 下载源 {{ downloadSummary }}</n-el>
-          <n-el tag="button" type="button" class="link-btn" @click="openSourceModal">配置下载源</n-el>
+          <n-el tag="span">{{ $t('平台') }} {{ versions.platform }} {{ $t('· 下载源') }} {{ downloadSummary }}</n-el>
+          <n-el tag="button" type="button" class="link-btn" @click="openSourceModal">{{ $t('配置下载源') }}</n-el>
         </n-el>
       </n-el>
     </n-el>
@@ -520,7 +521,7 @@ onUnmounted(() => {
   <n-modal
     v-model:show="sourceModalOpen"
     preset="card"
-    title="nginx 下载源"
+    :title="$t('nginx 下载源')"
     class="source-modal"
     :bordered="false"
     :style="{ width: '600px', maxWidth: 'calc(100vw - 24px)' }"
@@ -528,16 +529,16 @@ onUnmounted(() => {
   >
     <n-el class="src-body">
       <n-el tag="p" class="src-lead">
-        填 nginx.org 官方 Ubuntu 包目录地址（如 <n-text code>{{ STABLE_BASE }}</n-text>），程序会按当前系统与 CPU 架构从索引里挑选对应的
-        <n-text code>nginx_&lt;版本&gt;-1~&lt;codename&gt;_&lt;arch&gt;.deb</n-text>，解包出可执行文件并核对版本后安装到托管目录；按顺序尝试（第一条优先），失败自动换下一个。
+        {{ $t('填 nginx.org 官方 Ubuntu 包目录地址（如') }} <n-text code>{{ STABLE_BASE }}</n-text>{{ $t('），程序会按当前系统与 CPU 架构从索引里挑选对应的') }}
+        <n-text code>{{ $t('nginx_&lt;版本&gt;-1~&lt;codename&gt;_&lt;arch&gt;.deb') }}</n-text>{{ $t('，解包出可执行文件并核对版本后安装到托管目录；按顺序尝试（第一条优先），失败自动换下一个。') }}
       </n-el>
       <n-el tag="p" class="src-lead-sub">
-        默认使用官方稳定版目录；主线版可点下方「nginx.org 主线版」添加。官方源较慢时，可添加可访问 nginx.org 的镜像前缀目录（需保持同样的包目录结构与文件名）。
+        {{ $t('默认使用官方稳定版目录；主线版可点下方「nginx.org 主线版」添加。官方源较慢时，可添加可访问 nginx.org 的镜像前缀目录（需保持同样的包目录结构与文件名）。') }}
       </n-el>
 
       <n-el class="src-section">
         <n-el v-if="!sourceBases.length" class="src-empty">
-          未配置下载源，保存后恢复默认 <n-text code>{{ sourceDefaultBase || '内置默认' }}</n-text>
+          {{ $t('未配置下载源，保存后恢复默认') }} <n-text code>{{ sourceDefaultBase || '内置默认' }}</n-text>
         </n-el>
         <n-el v-else class="src-list">
           <n-el v-for="(_, index) in sourceBases" :key="`base-${index}`" class="src-row">
@@ -553,8 +554,8 @@ onUnmounted(() => {
               <n-el tag="button"
                 type="button"
                 class="icon-btn"
-                title="上移"
-                aria-label="上移"
+                :title="$t('上移')"
+                :aria-label="$t('上移')"
                 :disabled="index === 0"
                 @click="moveBase(index, -1)"
               >
@@ -563,8 +564,8 @@ onUnmounted(() => {
               <n-el tag="button"
                 type="button"
                 class="icon-btn"
-                title="下移"
-                aria-label="下移"
+                :title="$t('下移')"
+                :aria-label="$t('下移')"
                 :disabled="index === sourceBases.length - 1"
                 @click="moveBase(index, 1)"
               >
@@ -573,8 +574,8 @@ onUnmounted(() => {
               <n-el tag="button"
                 type="button"
                 class="icon-btn danger"
-                title="删除"
-                aria-label="删除"
+                :title="$t('删除')"
+                :aria-label="$t('删除')"
                 @click="sourceBases.splice(index, 1)"
               >
                 <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -586,13 +587,13 @@ onUnmounted(() => {
           <n-input
             v-model:value="newBase"
             size="small"
-            placeholder="添加下载源 URL（nginx.org 包目录，http/https）"
+            :placeholder="$t('添加下载源 URL（nginx.org 包目录，http/https）')"
             @keyup.enter="addBase()"
           />
-          <n-button size="small" secondary @click="addBase()">添加</n-button>
+          <n-button size="small" secondary @click="addBase()">{{ $t('添加') }}</n-button>
         </n-el>
         <n-el class="src-presets">
-          <n-el tag="span" class="src-preset-label">常用</n-el>
+          <n-el tag="span" class="src-preset-label">{{ $t('常用') }}</n-el>
           <n-el tag="button"
             v-for="preset in DOWNLOAD_PRESETS"
             :key="preset.url"
@@ -612,14 +613,14 @@ onUnmounted(() => {
     <template #footer>
       <n-el class="src-foot">
         <n-button size="small" quaternary :disabled="sourceSaving" @click="resetSources">
-          恢复默认
+          {{ $t('恢复默认') }}
         </n-button>
         <n-el class="src-foot-right">
           <n-button size="small" :disabled="sourceSaving" @click="sourceModalOpen = false">
-            取消
+            {{ $t('取消') }}
           </n-button>
           <n-button size="small" type="primary" :loading="sourceSaving" @click="saveSources">
-            保存
+            {{ $t('保存') }}
           </n-button>
         </n-el>
       </n-el>

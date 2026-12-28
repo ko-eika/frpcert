@@ -4,6 +4,8 @@ import { useMessage } from 'naive-ui'
 import { errorMessage, http } from '../../api/http'
 import type { CertSource, DnsProvider, DomainPayload, DomainView } from '../../api/types'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const emit = defineEmits<{ saved: [] }>()
 const message = useMessage()
@@ -55,7 +57,7 @@ async function readPemFile(event: Event, target: 'cert' | 'key') {
   input.value = ''
   if (!file) return
   if (file.size > MAX_PEM_BYTES) {
-    message.warning(`${target === 'cert' ? '证书' : '私钥'}文件过大（上限 256 KB）`)
+    message.warning(t('{0}文件过大（上限 256 KB）', [target === 'cert' ? '证书' : '私钥']))
     return
   }
   const text = await file.text()
@@ -117,16 +119,16 @@ function toPayload(row: DomainView): DomainPayload {
 async function save() {
   if (saving.value) return
   if (!form.domain.trim()) {
-    message.warning('请输入主域名')
+    message.warning(t('请输入主域名'))
     return
   }
   if (!form.local_addr.trim()) {
-    message.warning('请输入后端地址（host:port）')
+    message.warning(t('请输入后端地址（host:port）'))
     return
   }
   if (editingId.value === null && certSource.value === 'upload') {
     if (!certPem.value.trim() || !keyPem.value.trim()) {
-      message.warning('请选择证书链（PEM）与私钥（PEM）文件')
+      message.warning(t('请选择证书链（PEM）与私钥（PEM）文件'))
       return
     }
   }
@@ -159,7 +161,7 @@ async function save() {
     drawerOpen.value = false
     emit('saved')
   } catch (error) {
-    message.error(errorMessage(error, '保存失败'))
+    message.error(errorMessage(error, t('保存失败')))
   } finally {
     saving.value = false
   }
@@ -174,16 +176,16 @@ defineExpose({ openCreate, openEdit })
       <n-form label-placement="top" @submit.prevent="save">
         <n-form-item required>
           <template #label>
-            主域名
-            <InfoTip text="证书的主域名，例如 app.example.com；同一域名只能添加一次。" />
+            {{ $t('主域名') }}
+            <InfoTip :text="$t('证书的主域名，例如 app.example.com；同一域名只能添加一次。')" />
           </template>
           <n-input v-model:value="form.domain" placeholder="app.example.com" />
         </n-form-item>
 
         <n-form-item>
           <template #label>
-            附加域名（选填）
-            <InfoTip text="逗号分隔，会作为证书的附加 SAN；可含泛域名 *.example.com。" />
+            {{ $t('附加域名（选填）') }}
+            <InfoTip :text="$t('逗号分隔，会作为证书的附加 SAN；可含泛域名 *.example.com。')" />
           </template>
           <n-input
             v-model:value="form.extra_domains"
@@ -193,15 +195,15 @@ defineExpose({ openCreate, openEdit })
 
         <n-form-item required>
           <template #label>
-            后端地址
-            <InfoTip text="frpc 的 https2http 插件转发到的本机地址（host:port）。" />
+            {{ $t('后端地址') }}
+            <InfoTip :text="$t('frpc 的 https2http 插件转发到的本机地址（host:port）。')" />
           </template>
           <n-input v-model:value="form.local_addr" placeholder="127.0.0.1:8080" />
         </n-form-item>
 
         <n-form-item>
           <template #label>
-            代理名称（选填）
+            {{ $t('代理名称（选填）') }}
             <InfoTip :text="proxyNameTip" />
           </template>
           <n-input
@@ -214,15 +216,15 @@ defineExpose({ openCreate, openEdit })
 
         <n-form-item>
           <template #label>
-            Host 改写（选填）
-            <InfoTip text="留空则不改写 Host；填写后 frpc 会把请求头 Host 改成该值。" />
+            {{ $t('Host 改写（选填）') }}
+            <InfoTip :text="$t('留空则不改写 Host；填写后 frpc 会把请求头 Host 改成该值。')" />
           </template>
-          <n-input v-model:value="form.host_header_rewrite" placeholder="留空则不改写 Host" />
+          <n-input v-model:value="form.host_header_rewrite" :placeholder="$t('留空则不改写 Host')" />
         </n-form-item>
 
         <n-form-item v-if="editingId === null">
           <template #label>
-            证书方式
+            {{ $t('证书方式') }}
             <InfoTip
               :text="
                 certSource === 'upload'
@@ -233,12 +235,12 @@ defineExpose({ openCreate, openEdit })
           </template>
           <n-space vertical style="width: 100%">
             <n-radio-group v-model:value="certSource" size="small">
-              <n-radio-button value="acme">自动签发（Let's Encrypt）</n-radio-button>
-              <n-radio-button value="upload">自定义上传</n-radio-button>
+              <n-radio-button value="acme">{{ $t('自动签发（Let\'s Encrypt）') }}</n-radio-button>
+              <n-radio-button value="upload">{{ $t('自定义上传') }}</n-radio-button>
             </n-radio-group>
             <template v-if="certSource === 'upload'">
               <n-el class="upload-row">
-                <n-button size="small" @click="certFileInput?.click()">选择证书文件</n-button>
+                <n-button size="small" @click="certFileInput?.click()">{{ $t('选择证书文件') }}</n-button>
                 <n-text :depth="3" class="upload-name">
                   {{ certFileName || '未选择（PEM / CRT）' }}
                 </n-text>
@@ -251,7 +253,7 @@ defineExpose({ openCreate, openEdit })
                 />
               </n-el>
               <n-el class="upload-row">
-                <n-button size="small" @click="keyFileInput?.click()">选择私钥文件</n-button>
+                <n-button size="small" @click="keyFileInput?.click()">{{ $t('选择私钥文件') }}</n-button>
                 <n-text :depth="3" class="upload-name">
                   {{ keyFileName || '未选择（PEM / KEY）' }}
                 </n-text>
@@ -269,33 +271,33 @@ defineExpose({ openCreate, openEdit })
 
         <n-form-item v-if="editingId !== null && editingCertSource === 'upload'">
           <template #label>
-            证书方式
-            <InfoTip text="当前使用自定义上传证书，不会自动续签；可在列表点「上传」重新上传。" />
+            {{ $t('证书方式') }}
+            <InfoTip :text="$t('当前使用自定义上传证书，不会自动续签；可在列表点「上传」重新上传。')" />
           </template>
-          <n-checkbox v-model:checked="switchToAcme">保存时改为自动签发（Let's Encrypt）</n-checkbox>
+          <n-checkbox v-model:checked="switchToAcme">{{ $t('保存时改为自动签发（Let\'s Encrypt）') }}</n-checkbox>
         </n-form-item>
 
         <n-form-item v-if="showDnsProvider">
           <template #label>
-            DNS 服务商
+            {{ $t('DNS 服务商') }}
             <InfoTip
-              text="自动签发（DNS-01 验证）时用于临时增删 _acme-challenge TXT 记录的服务商。&#10;阿里云云解析需要阿里云 RAM AK/SK（仅 DNS 权限）；腾讯云 DNSPod 需要腾讯云 SecretId / SecretKey——在「系统设置 → 云平台 API 凭证」里填写（也可用 .env 兜底）。&#10;仅影响证书签发，与行内「同步」里部署证书的云平台无关。"
+              :text="$t('自动签发（DNS-01 验证）时用于临时增删 _acme-challenge TXT 记录的服务商。\n阿里云云解析需要阿里云 RAM AK/SK（仅 DNS 权限）；腾讯云 DNSPod 需要腾讯云 SecretId / SecretKey——在「系统设置 → 云平台 API 凭证」里填写（也可用 .env 兜底）。\n仅影响证书签发，与行内「同步」里部署证书的云平台无关。')"
             />
           </template>
           <n-radio-group v-model:value="form.dns_provider" size="small">
-            <n-radio-button value="aliyun">阿里云云解析</n-radio-button>
-            <n-radio-button value="tencent">腾讯云 DNSPod</n-radio-button>
+            <n-radio-button value="aliyun">{{ $t('阿里云云解析') }}</n-radio-button>
+            <n-radio-button value="tencent">{{ $t('腾讯云 DNSPod') }}</n-radio-button>
           </n-radio-group>
         </n-form-item>
 
-        <n-form-item label="启用">
+        <n-form-item :label="$t('启用')">
           <n-switch v-model:value="form.enabled" />
         </n-form-item>
       </n-form>
       <template #footer>
         <n-space justify="end">
-          <n-button @click="drawerOpen = false">取消</n-button>
-          <n-button type="primary" :loading="saving" @click="save">保存</n-button>
+          <n-button @click="drawerOpen = false">{{ $t('取消') }}</n-button>
+          <n-button type="primary" :loading="saving" @click="save">{{ $t('保存') }}</n-button>
         </n-space>
       </template>
     </n-drawer-content>

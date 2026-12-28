@@ -90,12 +90,12 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 
 - **布局**：弹性 flex / grid 自适应，宽屏撑满内容区（`MainLayout.vue` 的 `.page-container` 当前 `max-width: 1800px` + `clamp()` 内边距）；不写固定窄宽或左右两栏布局。
 - **组件**：禁止直接用原生 HTML 标签做 UI，统一用 Naive UI 组件（`n-grid` `n-gi` `n-flex` `n-card` `n-text` `n-code` `n-list` `n-form` `n-input` 等）；容器 / 文本 / 表格 / 按钮等用 `<n-el>`（或 `<n-el tag="span">` / `tag="table"`）模拟原生标签；图标 `<svg>` 保留；确无对应组件时才手写最小结构。
-- **主题变量**：唯一令牌来源是 `web/src/theme.ts`（`THEME_COLORS` / `NEUTRALS` / `themeOverridesFor()` / `cssVarsFor()`）与 `web/src/style.css` 的 `:root` 默认值；样式里颜色一律用 `--fc-*` 变量（`--fc-primary`、`--fc-text*`、`--fc-surface*`、`--fc-border*`、`--fc-error` 等）或 `color-mix(in srgb, var(--fc-primary) N%, transparent)`，不硬编码十六进制 / rgba；仅浅色主题，不提供深色模式（见 §8 豁免）。
+- **主题变量**：唯一令牌来源是 `web/src/theme.ts`（`THEME_COLORS` 8 组预设 + 自定义 hex、`NEUTRALS` 浅/深两套、`themeOverridesFor(color, isDark)`、`cssVarsFor(color, isDark)`）与 `web/src/style.css` 的 `:root` / `[data-theme='dark']` 默认值；样式里颜色一律用 `--fc-*` 变量（`--fc-primary`、`--fc-text*`、`--fc-surface*`、`--fc-border*`、`--fc-error` 等）或 `color-mix(in srgb, var(--fc-primary) N%, transparent)`，不硬编码十六进制 / rgba；浅色 / 深色 / 跟随系统三态，外观偏好（主题模式、主题色、语言）统一在 `web/src/stores/app.ts`，写 `<html data-theme>` 与 `--fc-*` 变量；首屏由 `index.html` 内联脚本提前写 `data-theme` 防闪烁。
 - **说明文字**：标题 / 标签 / 卡片的解释统一挂 `InfoTip.vue`（「?」图标 + `n-tooltip`），不要把大段说明堆在页面里。
 - **数据层**：`web/src/api/http.ts`（axios 拦截器自动带 `X-CSRF-Token`、401 跳登录、baseURL 跟随 `BASE_PATH`）；类型集中在 `web/src/api/types.ts`，前端只依赖 HTTP JSON 契约；状态在 `web/src/stores/`。
 - **页面组织**：`views/*.vue` 按菜单一页一文件：`Dashboard.vue`（首页）、`Domains.vue`、`Frpc.vue`（穿透服务）、`Nginx.vue`（反代服务）、`Settings.vue`、`Events.vue`、`Help.vue`；弹窗与下拉组件放 `components/`；**不要把视图拆成 `pages/`**。
 - **表单**：数字输入绑定 `number | null`；`n-layout` 内层需 `height:100%` + flex 列，滚动只发生在内容区（见 `MainLayout.vue`）。
-- 仅简体中文界面，不做 i18n 词条（见 §8 豁免）；用户可见错误信息直接展示后端 `message`。
+- **国际化**：`vue-i18n`（`legacy: false`），中文原文即键（`t('中文')` / 模板 `$t('中文')`），`web/src/i18n/zh-CN.ts` 为空对象、`web/src/i18n/en.ts` 收录英文词条，未收录键回退中文原文；语言偏好存 `localStorage`（`fc-locale`），同步 `<html lang>` 与路由标题；用户可见错误信息直接展示后端 `message`。
 - **页面拆分（v0.2.0）**：大视图拆到 `components/<domain>/`（`domains/`、`settings/`、`frpc/`、`nginx/`），跨组件共享状态放 `web/src/stores/`（`frpc.ts`、`nginx.ts`），格式化工具放 `web/src/utils/format.ts`；单文件目标 ≤600 行（`Help.vue` 为内容页例外）。模板组件由 `unplugin-vue-components` 自动引入，`h()` 渲染函数与 hooks 仍需手动 import。
 
 ## 5. 安全基线（本项目清单）
@@ -133,8 +133,6 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 | 加密 provider | 强制 ring（instant-acme 与 reqwest 均关闭默认 aws-lc-rs） | 避免 cmake 构建依赖；必须 `init_crypto()` |
 | JSON 字段命名 | 以现有 `types.ts` 为准（部分 snake_case） | 契约稳定优先，见 `PLAN.md` §6 |
 | ID 规则 | 自增整数主键（`web-<id>` 代理名依赖域名 ID） | 单库单实例，无需雪花 ID |
-| 国际化 | 仅简体中文，无 vue-i18n | 内部运维工具 |
-| 主题 | 仅浅色主题（`theme.ts` 单一令牌来源，输出 `--fc-*` 变量），不做深色模式 | 当前需求未要求；颜色已全部 token 化，后续接深色只需扩展令牌 |
 | 运行用户 | 容器默认 root，可用 `--user` + `chown` 切换 | 便于直接挂载宿主机 `./data` |
 | 单管理员 | 只有一个管理员账号，无用户管理模块 | 定位为个人 / 小团队运维面板 |
 | 前端 `views/` | 目录名为 `views`，不使用 `pages` | 与统一标准一致性已对齐（`web/src/views/`） |

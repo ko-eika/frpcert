@@ -7,6 +7,8 @@ import { useFrpcConfig } from '../../stores/frpc'
 import { formatTime } from '../../utils/format'
 import FrpcVersionSelect from '../FrpcVersionSelect.vue'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const message = useMessage()
 const { loadConfig } = useFrpcConfig()
@@ -41,12 +43,12 @@ async function frpcAction(kind: 'apply' | 'restart') {
       { timeout: 600000 },
     )
     frpc.value = data
-    message.success(data.last_apply?.message ?? (kind === 'apply' ? '已应用配置' : '已重启 frpc'))
+    message.success(data.last_apply?.message ?? (kind === 'apply' ? t('已应用配置') : t('已重启 frpc')))
     if (kind === 'apply') {
       await Promise.all([loadConfig(), loadStatus(false)])
     }
   } catch (error) {
-    message.error(errorMessage(error, '操作失败'))
+    message.error(errorMessage(error, t('操作失败')))
     await Promise.all([loadStatus(false), loadConfig()])
   } finally {
     frpcBusy.value = false
@@ -113,16 +115,16 @@ defineExpose({ loadStatus })
   <n-card :loading="frpcLoading && !frpc">
     <template #header>
       <n-el tag="span" class="card-title">
-        frpc 进程
+        {{ $t('frpc 进程') }}
         <InfoTip
-          text="FrpCert 会守护 frpc：意外退出时按退避策略自动重启。&#10;「应用并重启」= 用当前设置重新生成 frpc.toml → frpc verify → 备份 frpc.toml.bak → 原子替换 → 仅代理变化时用 frpc reload 热重载（不重启进程），否则重启 frpc；失败自动回滚。"
+          :text="$t('FrpCert 会守护 frpc：意外退出时按退避策略自动重启。\n「应用并重启」= 用当前设置重新生成 frpc.toml → frpc verify → 备份 frpc.toml.bak → 原子替换 → 仅代理变化时用 frpc reload 热重载（不重启进程），否则重启 frpc；失败自动回滚。')"
         />
       </n-el>
     </template>
     <template #header-extra>
       <n-el class="card-actions">
         <n-button quaternary size="small" :loading="frpcLoading" @click="refreshProcess">
-          刷新
+          {{ $t('刷新') }}
         </n-button>
         <n-button
           size="small"
@@ -130,7 +132,7 @@ defineExpose({ loadStatus })
           :disabled="frpcBusy"
           @click="frpcAction('restart')"
         >
-          重启 frpc
+          {{ $t('重启 frpc') }}
         </n-button>
         <n-button
           size="small"
@@ -139,7 +141,7 @@ defineExpose({ loadStatus })
           :disabled="frpcBusy"
           @click="frpcAction('apply')"
         >
-          应用并重启
+          {{ $t('应用并重启') }}
         </n-button>
       </n-el>
     </template>
@@ -154,17 +156,17 @@ defineExpose({ loadStatus })
               <n-tag v-if="frpc.version" size="small" :bordered="false" type="success">
                 frpc {{ frpc.version }}
               </n-tag>
-              <n-tag v-else size="small" :bordered="false" type="warning">未探测到版本</n-tag>
+              <n-tag v-else size="small" :bordered="false" type="warning">{{ $t('未探测到版本') }}</n-tag>
             </n-el>
             <n-el class="hero-sub" :title="heroSub">{{ heroSub }}</n-el>
             <n-el class="hero-bin">
-              <n-el tag="span" class="hero-bin-label">可执行文件</n-el>
+              <n-el tag="span" class="hero-bin-label">{{ $t('可执行文件') }}</n-el>
               <n-text code class="hero-bin-path" :title="frpc.bin">{{ frpc.bin }}</n-text>
             </n-el>
           </n-el>
         </n-el>
         <n-el class="hero-version">
-          <n-el class="hero-version-label">使用版本</n-el>
+          <n-el class="hero-version-label">{{ $t('使用版本') }}</n-el>
           <FrpcVersionSelect @changed="onVersionChanged" />
         </n-el>
       </n-el>
@@ -183,15 +185,15 @@ defineExpose({ loadStatus })
           <n-el class="kv-value">{{ frpc.pid ?? '—' }}</n-el>
         </n-el>
         <n-el class="kv">
-          <n-el class="kv-label">意外退出重启</n-el>
-          <n-el class="kv-value">{{ frpc.restarts }} 次</n-el>
+          <n-el class="kv-label">{{ $t('意外退出重启') }}</n-el>
+          <n-el class="kv-value">{{ frpc.restarts }} {{ $t('次') }}</n-el>
         </n-el>
         <n-el class="kv">
-          <n-el class="kv-label">上次退出</n-el>
+          <n-el class="kv-label">{{ $t('上次退出') }}</n-el>
           <n-el class="kv-value">{{ exitText }}</n-el>
         </n-el>
         <n-el class="kv">
-          <n-el class="kv-label">最近应用</n-el>
+          <n-el class="kv-label">{{ $t('最近应用') }}</n-el>
           <n-el class="kv-value">
             {{ frpc.last_apply ? formatTime(frpc.last_apply.at) : '尚未应用' }}
           </n-el>
@@ -209,9 +211,9 @@ defineExpose({ loadStatus })
           <n-el tag="span" class="apply-text">{{ frpc.last_apply.message }}</n-el>
         </template>
         <template v-else>
-          <n-tag size="small" :bordered="false">尚未应用</n-tag>
+          <n-tag size="small" :bordered="false">{{ $t('尚未应用') }}</n-tag>
           <n-el tag="span" class="apply-text"
-            >保存配置或点「应用并重启」后生效（先 verify 再原子替换）。</n-el
+            >{{ $t('保存配置或点「应用并重启」后生效（先 verify 再原子替换）。') }}</n-el
           >
         </template>
       </n-el>

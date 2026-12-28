@@ -5,6 +5,8 @@ import { errorMessage } from '../../api/http'
 import { useNginxStore } from '../../stores/nginx'
 import { formatTime } from '../../utils/format'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const message = useMessage()
 const { configView, loadConfig } = useNginxStore()
@@ -24,7 +26,7 @@ async function open() {
   try {
     await loadConfig()
   } catch (error) {
-    message.error(errorMessage(error, '加载 nginx.conf 失败'))
+    message.error(errorMessage(error, t('加载 nginx.conf 失败')))
   } finally {
     configLoading.value = false
   }
@@ -36,7 +38,7 @@ async function reloadConfigInModal() {
   try {
     await loadConfig()
   } catch (error) {
-    message.error(errorMessage(error, '刷新 nginx.conf 失败'))
+    message.error(errorMessage(error, t('刷新 nginx.conf 失败')))
   } finally {
     configLoading.value = false
   }
@@ -47,9 +49,9 @@ async function copyConfig() {
   if (!text) return
   try {
     await navigator.clipboard.writeText(text)
-    message.success('已复制 nginx.conf 内容')
+    message.success(t('已复制 nginx.conf 内容'))
   } catch {
-    message.warning('复制失败，请手动选择文本复制')
+    message.warning(t('复制失败，请手动选择文本复制'))
   }
 }
 
@@ -65,9 +67,9 @@ defineExpose({ open })
   >
     <template #header>
       <n-el tag="span" class="card-title">
-        nginx.conf 预览（只读）
+        {{ $t('nginx.conf 预览（只读）') }}
         <InfoTip
-          text="配置完全由页面上的结构化字段生成，不接受直接编辑原始 nginx.conf。这里展示的是按当前数据库内容渲染的配置；「已应用」表示磁盘上的 nginx.conf 与当前内容一致。"
+          :text="$t('配置完全由页面上的结构化字段生成，不接受直接编辑原始 nginx.conf。这里展示的是按当前数据库内容渲染的配置；「已应用」表示磁盘上的 nginx.conf 与当前内容一致。')"
         />
       </n-el>
     </template>
@@ -83,7 +85,7 @@ defineExpose({ open })
         </n-tag>
         <n-el tag="span" class="meta-item">{{ formatBytes(configView.bytes) }}</n-el>
         <n-el tag="span" v-if="configView.modified_at" class="meta-item">
-          修改于 {{ formatTime(configView.modified_at) }}
+          {{ $t('修改于') }} {{ formatTime(configView.modified_at) }}
         </n-el>
         <n-el tag="span" class="meta-item">
           {{
@@ -109,12 +111,12 @@ defineExpose({ open })
     <template #footer>
       <n-el class="modal-footer">
         <n-text depth="3" class="modal-hint">
-          预览内容由站点 / TCP 代理与全局设置实时生成；保存站点或修改端口后点「应用配置」才会写入磁盘。
+          {{ $t('预览内容由站点 / TCP 代理与全局设置实时生成；保存站点或修改端口后点「应用配置」才会写入磁盘。') }}
         </n-text>
         <n-el class="modal-foot-actions">
-          <n-button :loading="configLoading" @click="reloadConfigInModal">刷新</n-button>
-          <n-button quaternary :disabled="!configView?.content" @click="copyConfig">复制</n-button>
-          <n-button type="primary" @click="configModalOpen = false">关闭</n-button>
+          <n-button :loading="configLoading" @click="reloadConfigInModal">{{ $t('刷新') }}</n-button>
+          <n-button quaternary :disabled="!configView?.content" @click="copyConfig">{{ $t('复制') }}</n-button>
+          <n-button type="primary" @click="configModalOpen = false">{{ $t('关闭') }}</n-button>
         </n-el>
       </n-el>
     </template>

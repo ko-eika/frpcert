@@ -12,6 +12,8 @@ import RenewConfirmModal from '../components/domains/RenewConfirmModal.vue'
 import UploadCertModal from '../components/domains/UploadCertModal.vue'
 import CertStatusTag from '../components/CertStatusTag.vue'
 import InfoTip from '../components/InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const message = useMessage()
 const domains = ref<DomainView[]>([])
@@ -59,7 +61,7 @@ async function refresh(silent = false) {
     domains.value = data
     loadError.value = ''
   } catch (error) {
-    loadError.value = errorMessage(error, '加载域名列表失败')
+    loadError.value = errorMessage(error, t('加载域名列表失败'))
   } finally {
     loading.value = false
   }
@@ -97,9 +99,9 @@ function toPayload(row: DomainView): DomainPayload {
 async function toggleEnabled(row: DomainView, enabled: boolean) {
   try {
     await http.put(`/domains/${row.id}`, { ...toPayload(row), enabled })
-    message.success(enabled ? `已启用 ${row.domain}` : `已停用 ${row.domain}`)
+    message.success(enabled ? t('已启用 {0}', [row.domain]) : t('已停用 {0}', [row.domain]))
   } catch (error) {
-    message.error(errorMessage(error, '切换启用状态失败'))
+    message.error(errorMessage(error, t('切换启用状态失败')))
   } finally {
     await refresh(true)
   }
@@ -289,32 +291,32 @@ onUnmounted(() => {
     <n-card>
       <template #header>
         <n-el tag="span" class="card-title">
-          域名列表
+          {{ $t('域名列表') }}
           <InfoTip
-            text="每个域名会生成一个 frpc 的 HTTPS 代理（默认名 web-&lt;id&gt;，可在编辑里自定义代理名称），把 frps 收到的 HTTPS 流量转发到填写的后端地址。&#10;证书可由 FrpCert 自动签发（Let's Encrypt + 阿里云 / 腾讯云 DNS-01），也可以上传自己的证书；证书更新后可自动同步到阿里云 / 腾讯云 CDN、SLB、CLB。&#10;行内「同步」可管理该域名的证书同步目标。"
+            :text="$t('每个域名会生成一个 frpc 的 HTTPS 代理（默认名 web-&lt;id&gt;，可在编辑里自定义代理名称），把 frps 收到的 HTTPS 流量转发到填写的后端地址。\n证书可由 FrpCert 自动签发（Let\'s Encrypt + 阿里云 / 腾讯云 DNS-01），也可以上传自己的证书；证书更新后可自动同步到阿里云 / 腾讯云 CDN、SLB、CLB。\n行内「同步」可管理该域名的证书同步目标。')"
           />
         </n-el>
       </template>
       <template #header-extra>
         <n-el class="card-actions">
-          <n-button quaternary size="small" :loading="loading" @click="refresh()">刷新</n-button>
-          <n-button type="primary" @click="formDrawer?.openCreate()">新增域名</n-button>
+          <n-button quaternary size="small" :loading="loading" @click="refresh()">{{ $t('刷新') }}</n-button>
+          <n-button type="primary" @click="formDrawer?.openCreate()">{{ $t('新增域名') }}</n-button>
         </n-el>
       </template>
 
       <n-alert v-if="loadError" type="error" :title="loadError" style="margin-bottom: 16px" />
 
       <n-el v-if="domains.length > 0" class="summary-row">
-        <n-el tag="span" class="chip"><i class="chip-dot ok"></i>有效 {{ summary.valid }}</n-el>
-        <n-el tag="span" class="chip"><i class="chip-dot warn"></i>即将过期 {{ summary.expiring }}</n-el>
-        <n-el tag="span" class="chip"><i class="chip-dot danger"></i>异常 {{ summary.bad }}</n-el>
+        <n-el tag="span" class="chip"><i class="chip-dot ok"></i>{{ $t('有效') }} {{ summary.valid }}</n-el>
+        <n-el tag="span" class="chip"><i class="chip-dot warn"></i>{{ $t('即将过期') }} {{ summary.expiring }}</n-el>
+        <n-el tag="span" class="chip"><i class="chip-dot danger"></i>{{ $t('异常') }} {{ summary.bad }}</n-el>
         <n-el tag="span" v-if="summary.issuing > 0" class="chip">
-          <i class="chip-dot info"></i>签发中 {{ summary.issuing }}
+          <i class="chip-dot info"></i>{{ $t('签发中') }} {{ summary.issuing }}
         </n-el>
         <n-el tag="span" v-if="summary.missing > 0" class="chip">
-          <i class="chip-dot muted"></i>未签发 {{ summary.missing }}
+          <i class="chip-dot muted"></i>{{ $t('未签发') }} {{ summary.missing }}
         </n-el>
-        <n-el tag="span" class="chip meta">共 {{ summary.total }} 个 · 已启用 {{ summary.enabled }}</n-el>
+        <n-el tag="span" class="chip meta">{{ $t('共') }} {{ summary.total }} {{ $t('个 · 已启用') }} {{ summary.enabled }}</n-el>
       </n-el>
 
       <n-data-table
@@ -326,7 +328,7 @@ onUnmounted(() => {
         size="small"
       >
         <template #empty>
-          <n-empty description="还没有域名，点右上角「新增域名」开始" />
+          <n-empty :description="$t('还没有域名，点右上角「新增域名」开始')" />
         </template>
       </n-data-table>
     </n-card>

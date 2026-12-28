@@ -16,6 +16,8 @@ import {
 } from 'naive-ui'
 import { errorMessage, http } from '../api/http'
 import InfoTip from '../components/InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 interface OverviewEvent {
   id: number
@@ -50,7 +52,7 @@ async function refresh() {
     data.value = response.data
     loadError.value = ''
   } catch (error) {
-    loadError.value = errorMessage(error, '加载首页数据失败')
+    loadError.value = errorMessage(error, t('加载首页数据失败'))
   }
 }
 
@@ -85,47 +87,47 @@ const stats = computed(() => {
   return [
     {
       key: 'frpc',
-      label: 'frpc 进程',
-      value: overview ? (overview.frpc.running ? '运行中' : '未运行') : '—',
+      label: t('frpc 进程'),
+      value: overview ? (overview.frpc.running ? t('运行中') : t('未运行')) : '—',
       hint: overview
         ? overview.frpc.running
-          ? `frpc ${overview.frpc.version ?? '版本未知'}${overview.frpc.last_apply ? `\n最近应用：${formatTime(overview.frpc.last_apply.at)}` : ''}`
+          ? `frpc ${overview.frpc.version ?? t('版本未知')}${overview.frpc.last_apply ? `\n${t('最近应用：{0}', [formatTime(overview.frpc.last_apply.at)])}` : ''}`
           : overview.frpc.message
         : '',
       tone: overview ? (overview.frpc.running ? 'ok' : 'warn') : 'muted',
       to: { name: 'frpc' },
-      link: '穿透服务',
+      link: t('穿透服务'),
     },
     {
       key: 'domains',
-      label: '已启用域名',
+      label: t('已启用域名'),
       value: overview ? `${overview.domains.enabled} / ${overview.domains.total}` : '—',
-      hint: overview ? `已启用 / 总数（共 ${overview.domains.total} 个域名）` : '',
+      hint: overview ? t('已启用 / 总数（共 {0} 个域名）', [overview.domains.total]) : '',
       tone: 'brand',
       to: { name: 'domains' },
-      link: '域名管理',
+      link: t('域名管理'),
     },
     {
       key: 'expiring',
-      label: '即将过期',
+      label: t('即将过期'),
       value: overview ? String(overview.domains.expiring) : '—',
-      hint: '证书剩余天数已进入「系统设置 → 提前续签天数」的阈值，到期前会自动续签',
+      hint: t('证书剩余天数已进入「系统设置 → 提前续签天数」的阈值，到期前会自动续签'),
       tone: overview && overview.domains.expiring > 0 ? 'warn' : 'muted',
       to: { name: 'domains' },
-      link: '查看域名',
+      link: t('查看域名'),
     },
     {
       key: 'error',
-      label: '异常证书',
+      label: t('异常证书'),
       value: overview ? String(overview.domains.error) : '—',
       hint: overview
         ? overview.domains.expired > 0
-          ? `其中 ${overview.domains.expired} 个已过期`
-          : '签发失败或状态异常，可在「域名管理」查看具体错误'
+          ? t('其中 {0} 个已过期', [overview.domains.expired])
+          : t('签发失败或状态异常，可在「域名管理」查看具体错误')
         : '',
       tone: overview && overview.domains.error > 0 ? 'danger' : 'muted',
       to: { name: 'domains' },
-      link: '查看域名',
+      link: t('查看域名'),
     },
   ]
 })
@@ -145,18 +147,17 @@ onUnmounted(() => {
     <n-alert v-if="loadError" type="error" :title="loadError" />
 
     <n-alert v-if="hasNoDomains" type="info" :bordered="false">
-      <template #header>还没有域名</template>
+      <template #header>{{ $t('还没有域名') }}</template>
       <n-el class="onboarding">
         <n-el tag="p" class="onboarding-text">
-          先到「穿透服务」确认 frpc 可用并填写 frps 连接，再到「域名管理」添加第一个域名；FrpCert
-          会自动申请证书并接管 frpc 配置。
+          {{ $t('先到「穿透服务」确认 frpc 可用并填写 frps 连接，再到「域名管理」添加第一个域名；FrpCert 会自动申请证书并接管 frpc 配置。') }}
         </n-el>
         <n-el class="onboarding-actions">
           <n-button size="small" type="primary" secondary @click="router.push({ name: 'frpc' })">
-            去穿透服务
+            {{ $t('去穿透服务') }}
           </n-button>
           <n-button size="small" secondary @click="router.push({ name: 'domains' })">
-            添加域名
+            {{ $t('添加域名') }}
           </n-button>
         </n-el>
       </n-el>
@@ -177,19 +178,19 @@ onUnmounted(() => {
       </n-gi>
     </n-grid>
 
-    <n-card title="最近事件">
+    <n-card :title="$t('最近事件')">
       <template #header-extra>
         <n-el class="card-actions">
           <InfoTip
             v-if="data"
             :text="`每 10 秒自动刷新\n服务器时间 ${formatTime(data.server_time)}`"
           />
-          <RouterLink class="card-link" :to="{ name: 'events' }">全部日志 →</RouterLink>
+          <RouterLink class="card-link" :to="{ name: 'events' }">{{ $t('全部日志 →') }}</RouterLink>
         </n-el>
       </template>
       <n-empty
         v-if="data !== null && data.recent_events.length === 0"
-        description="暂无事件，配置变更与证书操作会记录在这里"
+        :description="$t('暂无事件，配置变更与证书操作会记录在这里')"
       />
       <n-list v-else-if="data !== null" hoverable class="event-list">
         <n-list-item v-for="event in data.recent_events" :key="event.id">

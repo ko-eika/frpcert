@@ -12,6 +12,8 @@ import {
 } from 'naive-ui'
 import { errorMessage } from '../api/http'
 import { useAuthStore } from '../stores/auth'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -24,17 +26,17 @@ const loading = ref(false)
 async function submit() {
   if (loading.value) return
   if (!form.username.trim() || !form.password) {
-    message.warning('请输入用户名和密码')
+    message.warning(t('请输入用户名和密码'))
     return
   }
   loading.value = true
   try {
     await auth.login(form.username.trim(), form.password)
-    message.success('登录成功')
+    message.success(t('登录成功'))
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     await router.replace(redirect)
   } catch (error) {
-    message.error(errorMessage(error, '登录失败'))
+    message.error(errorMessage(error, t('登录失败')))
   } finally {
     loading.value = false
   }
@@ -52,12 +54,12 @@ async function submit() {
           </svg>
         </n-el>
         <n-el class="brand-name">FrpCert</n-el>
-        <n-el class="brand-tag">域名 · 证书 · HTTPS 隧道管理</n-el>
+        <n-el class="brand-tag">{{ $t('域名 · 证书 · HTTPS 隧道管理') }}</n-el>
       </n-el>
 
       <n-card class="login-card" :bordered="false">
         <n-form label-placement="top" @submit.prevent="submit">
-          <n-form-item label="用户名">
+          <n-form-item :label="$t('用户名')">
             <n-input
               v-model:value="form.username"
               placeholder="admin"
@@ -65,22 +67,22 @@ async function submit() {
               :input-props="{ autocapitalize: 'off', autocorrect: 'off' }"
             />
           </n-form-item>
-          <n-form-item label="密码">
+          <n-form-item :label="$t('密码')">
             <n-input
               v-model:value="form.password"
               type="password"
               show-password-on="click"
-              placeholder="管理员密码"
+              :placeholder="$t('管理员密码')"
               autocomplete="current-password"
             />
           </n-form-item>
           <n-button type="primary" block attr-type="submit" :loading="loading" style="margin-top: 4px">
-            登录
+            {{ $t('登录') }}
           </n-button>
         </n-form>
       </n-card>
 
-      <n-el class="login-foot">FrpCert 管理面板</n-el>
+      <n-el class="login-foot">{{ $t('FrpCert 管理面板') }}</n-el>
     </n-el>
   </n-el>
 </template>

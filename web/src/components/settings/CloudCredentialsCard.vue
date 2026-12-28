@@ -13,7 +13,7 @@ defineProps<{
 <template>
   <n-card :loading="loading && !settings">
     <template #header>
-      <n-text class="card-title">云平台 API 凭证</n-text>
+      <n-text class="card-title">{{ $t('云平台 API 凭证') }}</n-text>
     </template>
 
     <n-alert
@@ -22,14 +22,14 @@ defineProps<{
       :bordered="false"
       class="card-alert"
     >
-      未配置凭证：自动签发与续签不可用。
+      {{ $t('未配置凭证：自动签发与续签不可用。') }}
     </n-alert>
 
     <n-el class="provider-grid">
       <n-el class="cloud-provider">
         <n-el class="cloud-head">
           <n-el class="cloud-title">
-            <n-text strong>阿里云</n-text>
+            <n-text strong>{{ $t('阿里云') }}</n-text>
             <n-tag
               size="small"
               :bordered="false"
@@ -78,7 +78,7 @@ defineProps<{
             </n-form-item>
           </n-el>
           <n-checkbox v-model:checked="form.cloud.aliyun.clear">
-            清除已保存的阿里云凭证
+            {{ $t('清除已保存的阿里云凭证') }}
           </n-checkbox>
         </n-form>
       </n-el>
@@ -86,7 +86,7 @@ defineProps<{
       <n-el class="cloud-provider">
         <n-el class="cloud-head">
           <n-el class="cloud-title">
-            <n-text strong>腾讯云</n-text>
+            <n-text strong>{{ $t('腾讯云') }}</n-text>
             <n-tag
               size="small"
               :bordered="false"
@@ -139,7 +139,7 @@ defineProps<{
             </n-form-item>
           </n-el>
           <n-checkbox v-model:checked="form.cloud.tencent.clear">
-            清除已保存的腾讯云凭证
+            {{ $t('清除已保存的腾讯云凭证') }}
           </n-checkbox>
         </n-form>
       </n-el>

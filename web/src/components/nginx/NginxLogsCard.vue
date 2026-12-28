@@ -5,6 +5,8 @@ import { errorMessage, http } from '../../api/http'
 import type { NginxLogView } from '../../api/types'
 import { useNginxStore } from '../../stores/nginx'
 import { formatTime } from '../../utils/format'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const message = useMessage()
 const { logReloadTick } = useNginxStore()
@@ -37,7 +39,7 @@ async function loadLogs() {
     logView.value = data
   } catch (error) {
     logView.value = null
-    message.error(errorMessage(error, '读取 nginx 日志失败'))
+    message.error(errorMessage(error, t('读取 nginx 日志失败')))
   } finally {
     logLoading.value = false
   }
@@ -62,7 +64,7 @@ onMounted(() => {
   <n-card class="nginx-card">
     <template #header>
       <n-el class="card-head">
-        <n-el tag="span" class="card-title">运行日志</n-el>
+        <n-el tag="span" class="card-title">{{ $t('运行日志') }}</n-el>
         <n-el class="head-actions">
           <n-button
             v-for="option in logKindOptions"
@@ -82,7 +84,7 @@ onMounted(() => {
             @update:value="loadLogs"
           />
           <n-button size="small" quaternary :loading="logLoading" @click="loadLogs">
-            刷新
+            {{ $t('刷新') }}
           </n-button>
         </n-el>
       </n-el>
@@ -94,7 +96,7 @@ onMounted(() => {
         {{ logView.exists ? formatBytes(logView.bytes) : '日志文件尚未生成' }}
       </n-tag>
       <n-el tag="span" v-if="logView.modified_at" class="meta-item">
-        修改于 {{ formatTime(logView.modified_at) }}
+        {{ $t('修改于') }} {{ formatTime(logView.modified_at) }}
       </n-el>
     </n-el>
     <n-el tag="pre" class="code-block log-block">{{

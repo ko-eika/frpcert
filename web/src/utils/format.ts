@@ -1,3 +1,5 @@
+import { i18n } from '../i18n'
+
 /** 通用展示格式化工具（时间、证书状态文案）。 */
 
 export function formatTime(iso: string | null | undefined): string {
@@ -14,16 +16,16 @@ export function formatTime(iso: string | null | undefined): string {
 export function certStatusLabel(status: string): string {
   switch (status) {
     case 'valid':
-      return '有效'
+      return i18n.global.t('有效')
     case 'expiring':
-      return '即将过期'
+      return i18n.global.t('即将过期')
     case 'expired':
-      return '已过期'
+      return i18n.global.t('已过期')
     case 'error':
-      return '错误'
+      return i18n.global.t('错误')
     case 'issuing':
-      return '签发中'
+      return i18n.global.t('签发中')
     default:
-      return '未签发'
+      return i18n.global.t('未签发')
   }
 }

@@ -29,16 +29,16 @@ function formatInterval(seconds: number): string {
 <template>
   <n-card :loading="loading && !settings">
     <template #header>
-      <n-text class="card-title">证书签发（ACME）</n-text>
+      <n-text class="card-title">{{ $t('证书签发（ACME）') }}</n-text>
     </template>
 
     <n-form label-placement="top">
       <n-el class="form-grid">
-        <n-form-item label="账户邮箱（选填）">
+        <n-form-item :label="$t('账户邮箱（选填）')">
           <n-input v-model:value="form.acme.email" placeholder="ops@example.com" clearable />
         </n-form-item>
 
-        <n-form-item label="签发环境">
+        <n-form-item :label="$t('签发环境')">
           <n-el class="option-row">
             <n-text class="option-title" :class="{ 'is-warn': form.acme.staging }">
               {{
@@ -56,12 +56,12 @@ function formatInterval(seconds: number): string {
 
   <n-card :loading="loading && !settings">
     <template #header>
-      <n-text class="card-title">自动续签</n-text>
+      <n-text class="card-title">{{ $t('自动续签') }}</n-text>
     </template>
 
     <n-form label-placement="top">
       <n-el class="form-grid">
-        <n-form-item label="提前续签天数">
+        <n-form-item :label="$t('提前续签天数')">
           <n-el class="days-row">
             <n-input-number
               v-model:value="form.renew.days_before"
@@ -70,7 +70,7 @@ function formatInterval(seconds: number): string {
               :show-button="false"
               style="width: 140px"
             />
-            <n-text depth="3" class="days-unit">天</n-text>
+            <n-text depth="3" class="days-unit">{{ $t('天') }}</n-text>
             <n-el class="days-presets">
               <n-button
                 v-for="days in [7, 14, 30, 60]"
@@ -80,13 +80,13 @@ function formatInterval(seconds: number): string {
                 :type="form.renew.days_before === days ? 'primary' : 'default'"
                 @click="form.renew.days_before = days"
               >
-                {{ days }} 天
+                {{ days }} {{ $t('天') }}
               </n-button>
             </n-el>
           </n-el>
         </n-form-item>
 
-        <n-form-item label="检查间隔">
+        <n-form-item :label="$t('检查间隔')">
           <n-el class="days-row">
             <n-input-number
               v-model:value="form.renew.check_interval_minutes"
@@ -95,7 +95,7 @@ function formatInterval(seconds: number): string {
               :show-button="false"
               style="width: 140px"
             />
-            <n-text depth="3" class="days-unit">分钟</n-text>
+            <n-text depth="3" class="days-unit">{{ $t('分钟') }}</n-text>
             <n-el class="days-presets">
               <n-button
                 v-for="item in intervalPresets"
@@ -115,9 +115,9 @@ function formatInterval(seconds: number): string {
       </n-el>
 
       <n-text depth="3" class="hint-line">
-        当前每
+        {{ $t('当前每') }}
         <n-text strong>{{ formatInterval((form.renew.check_interval_minutes ?? 0) * 60) }}</n-text>
-        检查一次。
+        {{ $t('检查一次。') }}
       </n-text>
     </n-form>
   </n-card>

@@ -19,12 +19,12 @@ const retentionPresets = [30, 90, 180, 365]
 <template>
   <n-card :loading="loading && !settings">
     <template #header>
-      <n-text class="card-title">通知与日志</n-text>
+      <n-text class="card-title">{{ $t('通知与日志') }}</n-text>
     </template>
 
     <n-form label-placement="top">
       <n-el class="notify-grid">
-        <n-form-item label="Webhook 通知地址">
+        <n-form-item :label="$t('Webhook 通知地址')">
           <n-el class="webhook-field">
             <n-input
               v-model:value="form.notify.webhook_url"
@@ -50,21 +50,19 @@ const retentionPresets = [30, 90, 180, 365]
                 :disabled="!settings?.notify.webhook_set || saving"
                 @click="emit('testWebhook')"
               >
-                发送测试通知
+                {{ $t('发送测试通知') }}
               </n-button>
             </n-el>
             <n-checkbox v-model:checked="form.notify.clear">
-              清除已保存的 Webhook 地址
+              {{ $t('清除已保存的 Webhook 地址') }}
             </n-checkbox>
             <n-text depth="3" class="webhook-hint">
-              支持企业微信、钉钉、飞书群机器人（按地址自动识别消息格式）与通用 JSON
-              Webhook；触发：所有错误事件、证书签发成功、证书到期提醒（到期前 7
-              天内每天一条）。地址只写不读，保存后不会回显。
+              {{ $t('支持企业微信、钉钉、飞书群机器人（按地址自动识别消息格式）与通用 JSON Webhook；触发：所有错误事件、证书签发成功、证书到期提醒（到期前 7 天内每天一条）。地址只写不读，保存后不会回显。') }}
             </n-text>
           </n-el>
         </n-form-item>
 
-        <n-form-item label="事件日志保留天数">
+        <n-form-item :label="$t('事件日志保留天数')">
           <n-el class="days-row">
             <n-input-number
               v-model:value="form.notify.retention_days"
@@ -73,7 +71,7 @@ const retentionPresets = [30, 90, 180, 365]
               :show-button="false"
               style="width: 140px"
             />
-            <n-text depth="3" class="days-unit">天</n-text>
+            <n-text depth="3" class="days-unit">{{ $t('天') }}</n-text>
             <n-el class="days-presets">
               <n-button
                 v-for="days in retentionPresets"
@@ -83,7 +81,7 @@ const retentionPresets = [30, 90, 180, 365]
                 :type="form.notify.retention_days === days ? 'primary' : 'default'"
                 @click="form.notify.retention_days = days"
               >
-                {{ days }} 天
+                {{ days }} {{ $t('天') }}
               </n-button>
             </n-el>
           </n-el>
@@ -91,7 +89,7 @@ const retentionPresets = [30, 90, 180, 365]
       </n-el>
 
       <n-text depth="3" class="hint-line">
-        超过保留天数的事件日志由后台自动清理（启动时及之后每 6 小时检查一次）。
+        {{ $t('超过保留天数的事件日志由后台自动清理（启动时及之后每 6 小时检查一次）。') }}
       </n-text>
     </n-form>
   </n-card>

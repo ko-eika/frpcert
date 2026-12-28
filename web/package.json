@@ -1,7 +1,7 @@
 {
   "name": "frpcert-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -15,6 +15,7 @@
     "naive-ui": "^2.45.3",
     "pinia": "^4.1.1",
     "vue": "^3.5.48",
+    "vue-i18n": "^11.7.2",
     "vue-router": "^5.7.7"
   },
   "devDependencies": {

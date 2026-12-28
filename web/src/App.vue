@@ -1,16 +1,25 @@
 <script setup lang="ts">
-import { dateZhCN, zhCN } from 'naive-ui'
+import { computed } from 'vue'
+import { darkTheme, dateEnUS, dateZhCN, enUS, zhCN } from 'naive-ui'
+import { useAppStore } from './stores/app'
 import { themeOverridesFor } from './theme'
 
-// 主题覆盖统一来自 theme.ts（Naive 组件与手写 CSS 共用同一套 token）
-const themeOverrides = themeOverridesFor()
+const app = useAppStore()
+const themeOverrides = computed(() => themeOverridesFor(app.color, app.isDark))
 </script>
 
 <template>
-  <n-config-provider :locale="zhCN" :date-locale="dateZhCN" :theme-overrides="themeOverrides">
+  <n-config-provider
+    :locale="app.isZh ? zhCN : enUS"
+    :date-locale="app.isZh ? dateZhCN : dateEnUS"
+    :theme="app.isDark ? darkTheme : null"
+    :theme-overrides="themeOverrides"
+  >
     <n-message-provider>
       <n-dialog-provider>
-        <router-view />
+        <n-notification-provider>
+          <router-view />
+        </n-notification-provider>
       </n-dialog-provider>
     </n-message-provider>
   </n-config-provider>

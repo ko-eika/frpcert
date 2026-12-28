@@ -5,6 +5,8 @@ import { errorMessage, http } from '../../api/http'
 import type { NginxStreamPayload, NginxStreamView } from '../../api/types'
 import { useNginxStore } from '../../stores/nginx'
 import InfoTip from '../InfoTip.vue'
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
 
 const message = useMessage()
 const dialog = useDialog()
@@ -61,12 +63,12 @@ async function submitStream() {
   if (busyAction.value === 'stream-save') return
   const port = streamForm.listen_port
   if (port === null || !Number.isInteger(port) || port < 1 || port > 65535) {
-    message.warning('请填写监听端口（1–65535）')
+    message.warning(t('请填写监听端口（1–65535）'))
     return
   }
   const upstream = streamForm.upstream.trim()
   if (!upstream) {
-    message.warning('请填写后端地址（host:port，例如 192.168.1.5:3389）')
+    message.warning(t('请填写后端地址（host:port，例如 192.168.1.5:3389）'))
     return
   }
   const payload: NginxStreamPayload = {
@@ -80,17 +82,17 @@ async function submitStream() {
   try {
     if (streamForm.id === null) {
       await http.post<NginxStreamView>('/nginx/streams', payload)
-      message.success(`已新增 TCP 代理 ${payload.listen_addr}:${port} → ${upstream}`)
+      message.success(t('已新增 TCP 代理 {0}:{1} → {2}', [payload.listen_addr, port, upstream]))
     } else {
       await http.put<NginxStreamView>(`/nginx/streams/${streamForm.id}`, payload)
-      message.success('已保存 TCP 代理')
+      message.success(t('已保存 TCP 代理'))
     }
     streamModalOpen.value = false
     const { data } = await http.get<NginxStreamView[]>('/nginx/streams')
     streams.value = data
     reloadAfterConfigChange()
   } catch (error) {
-    message.error(errorMessage(error, '保存 TCP 代理失败'))
+    message.error(errorMessage(error, t('保存 TCP 代理失败')))
   } finally {
     busyAction.value = ''
     await loadStatusSilently()
@@ -105,10 +107,10 @@ async function toggleStream(stream: NginxStreamView, value: boolean) {
       enabled: value,
     })
     streams.value = streams.value.map((item) => (item.id === data.id ? data : item))
-    message.success(`${value ? '已启用' : '已停用'} TCP 代理 ${stream.name || `#${stream.id}`}`)
+    message.success(t('{0} TCP 代理 {1}', [value ? '已启用' : '已停用', stream.name || `#${stream.id}`]))
     reloadAfterConfigChange()
   } catch (error) {
-    message.error(errorMessage(error, '切换 TCP 代理状态失败'))
+    message.error(errorMessage(error, t('切换 TCP 代理状态失败')))
   } finally {
     busyAction.value = ''
     await loadStatusSilently()
@@ -127,10 +129,10 @@ function confirmDeleteStream(stream: NginxStreamView) {
       try {
         await http.delete(`/nginx/streams/${stream.id}`)
         streams.value = streams.value.filter((item) => item.id !== stream.id)
-        message.success(`已删除 TCP 代理 ${label}`)
+        message.success(t('已删除 TCP 代理 {0}', [label]))
         reloadAfterConfigChange()
       } catch (error) {
-        message.error(errorMessage(error, '删除 TCP 代理失败'))
+        message.error(errorMessage(error, t('删除 TCP 代理失败')))
       } finally {
         busyAction.value = ''
         await loadStatusSilently()
@@ -145,9 +147,9 @@ function confirmDeleteStream(stream: NginxStreamView) {
     <template #header>
       <n-el class="card-head">
         <n-el tag="span" class="card-title">
-          TCP 端口代理（stream）
+          {{ $t('TCP 端口代理（stream）') }}
           <InfoTip
-            text="直接把一个端口的 TCP 流量转发到内网主机端口（如 0.0.0.0:8443 → 192.168.1.5:3389 远程桌面）。监听 0.0.0.0 会暴露在所有网卡上（需自行注意防火墙 / 安全组与 frpc 的 tcp 代理配合）；监听 127.0.0.1 只能由本机进程（例如 frpc 的自定义 tcp 代理）访问。系统 apt 版需要 nginx stream 动态模块（镜像已安装 libnginx-mod-stream）；从 nginx.org 下载的官方版本内建 stream 模块。"
+            :text="$t('直接把一个端口的 TCP 流量转发到内网主机端口（如 0.0.0.0:8443 → 192.168.1.5:3389 远程桌面）。监听 0.0.0.0 会暴露在所有网卡上（需自行注意防火墙 / 安全组与 frpc 的 tcp 代理配合）；监听 127.0.0.1 只能由本机进程（例如 frpc 的自定义 tcp 代理）访问。系统 apt 版需要 nginx stream 动态模块（镜像已安装 libnginx-mod-stream）；从 nginx.org 下载的官方版本内建 stream 模块。')"
           />
         </n-el>
         <n-button
@@ -156,18 +158,17 @@ function confirmDeleteStream(stream: NginxStreamView) {
           :disabled="busyAction !== '' || !status?.enabled"
           @click="openCreateStream"
         >
-          新增 TCP 代理
+          {{ $t('新增 TCP 代理') }}
         </n-button>
       </n-el>
     </template>
 
     <n-alert v-if="!status?.enabled" type="info" :bordered="false" class="card-alert">
-      启用内置 nginx 后才能新增 TCP 端口代理。
+      {{ $t('启用内置 nginx 后才能新增 TCP 端口代理。') }}
     </n-alert>
     <n-el v-if="streams.length === 0" class="empty-hint">
       <n-text depth="3">
-        还没有 TCP 端口代理。例如：监听 0.0.0.0:8443 → 192.168.1.5:3389（对应 frpc 自定义代理 evo.sni 的
-        127.0.0.1:8443）。同一端口在 0.0.0.0 与 127.0.0.1 之间会视为冲突。
+        {{ $t('还没有 TCP 端口代理。例如：监听 0.0.0.0:8443 → 192.168.1.5:3389（对应 frpc 自定义代理 evo.sni 的 127.0.0.1:8443）。同一端口在 0.0.0.0 与 127.0.0.1 之间会视为冲突。') }}
       </n-text>
     </n-el>
     <n-el v-else class="stream-list">
@@ -198,7 +199,7 @@ function confirmDeleteStream(stream: NginxStreamView) {
             :disabled="busyAction !== '' || !status?.enabled"
             @click="openEditStream(stream)"
           >
-            编辑
+            {{ $t('编辑') }}
           </n-button>
           <n-button
             size="small"
@@ -208,7 +209,7 @@ function confirmDeleteStream(stream: NginxStreamView) {
             :disabled="busyAction !== '' && busyAction !== `stream-delete-${stream.id}`"
             @click="confirmDeleteStream(stream)"
           >
-            删除
+            {{ $t('删除') }}
           </n-button>
         </n-el>
       </n-el>
@@ -226,24 +227,24 @@ function confirmDeleteStream(stream: NginxStreamView) {
     <n-el class="modal-body">
       <n-form label-placement="top" :show-feedback="false" class="modal-form">
         <n-el class="modal-grid">
-          <n-form-item label="名称（可选）">
+          <n-form-item :label="$t('名称（可选）')">
             <n-input
               v-model:value="streamForm.name"
-              placeholder="例如 rdp / vnc"
+              :placeholder="$t('例如 rdp / vnc')"
               :disabled="busyAction === 'stream-save'"
             />
           </n-form-item>
-          <n-form-item label="启用">
+          <n-form-item :label="$t('启用')">
             <n-switch v-model:value="streamForm.enabled" />
           </n-form-item>
-          <n-form-item label="监听地址">
+          <n-form-item :label="$t('监听地址')">
             <n-select
               v-model:value="streamForm.listen_addr"
               :options="listenAddrOptions"
               :disabled="busyAction === 'stream-save'"
             />
           </n-form-item>
-          <n-form-item label="监听端口">
+          <n-form-item :label="$t('监听端口')">
             <n-input-number
               v-model:value="streamForm.listen_port"
               :min="1"
@@ -254,33 +255,31 @@ function confirmDeleteStream(stream: NginxStreamView) {
               :disabled="busyAction === 'stream-save'"
             />
           </n-form-item>
-          <n-form-item label="后端地址（host:port）" class="modal-span">
+          <n-form-item :label="$t('后端地址（host:port）')" class="modal-span">
             <n-input
               v-model:value="streamForm.upstream"
-              placeholder="例如 192.168.1.5:3389"
+              :placeholder="$t('例如 192.168.1.5:3389')"
               :disabled="busyAction === 'stream-save'"
             />
           </n-form-item>
         </n-el>
       </n-form>
       <n-text depth="3" class="hint-line">
-        监听 0.0.0.0 会暴露在所有网卡（注意防火墙与云安全组）；监听 127.0.0.1
-        仅本机可访问（适合配合 frpc 自定义 tcp 代理转发）。端口不能与面板端口、frpc
-        管理端口、HTTP 端口或已启用的其他 TCP 代理冲突。
+        {{ $t('监听 0.0.0.0 会暴露在所有网卡（注意防火墙与云安全组）；监听 127.0.0.1 仅本机可访问（适合配合 frpc 自定义 tcp 代理转发）。端口不能与面板端口、frpc 管理端口、HTTP 端口或已启用的其他 TCP 代理冲突。') }}
       </n-text>
     </n-el>
 
     <template #footer>
       <n-el class="modal-footer">
         <n-text depth="3" class="modal-hint">
-          保存后会立即校验并应用 nginx 配置；失败会回滚，不保存本次修改。
+          {{ $t('保存后会立即校验并应用 nginx 配置；失败会回滚，不保存本次修改。') }}
         </n-text>
         <n-el class="modal-foot-actions">
           <n-button :disabled="busyAction === 'stream-save'" @click="streamModalOpen = false">
-            取消
+            {{ $t('取消') }}
           </n-button>
           <n-button type="primary" :loading="busyAction === 'stream-save'" @click="submitStream">
-            保存并应用
+            {{ $t('保存并应用') }}
           </n-button>
         </n-el>
       </n-el>
