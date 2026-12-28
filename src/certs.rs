@@ -298,8 +298,7 @@ impl CertManager {
             Err(err) => {
                 let message = err.to_string();
                 warn!(domain = %row.domain, error = %message, "证书签发失败（旧证书保留）");
-                if let Err(db_err) = domains::record_error(&self.inner.db, row.id, &message).await
-                {
+                if let Err(db_err) = domains::record_error(&self.inner.db, row.id, &message).await {
                     warn!(domain = %row.domain, %db_err, "写入证书错误信息失败");
                 }
                 db::log_event(
@@ -538,7 +537,12 @@ mod tests {
     #[test]
     fn needs_issue_when_cert_files_missing() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(needs_issue(&row("a.example.com", "", None), dir.path(), 30, now()));
+        assert!(needs_issue(
+            &row("a.example.com", "", None),
+            dir.path(),
+            30,
+            now()
+        ));
     }
 
     #[test]
@@ -641,10 +645,7 @@ mod tests {
         // 自定义上传：即使证书缺失 / 已过期 / 有错误，调度器也不触发签发
         for (domain, cert) in [
             ("missing.example.com", None),
-            (
-                "expired.example.com",
-                Some(((2025, 1, 1), (2026, 12, 1))),
-            ),
+            ("expired.example.com", Some(((2025, 1, 1), (2026, 12, 1)))),
         ] {
             if let Some((nb, na)) = cert {
                 write_cert(dir.path(), domain, &[domain], nb, na);

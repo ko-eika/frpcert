@@ -167,8 +167,14 @@ impl TencentClient {
     pub async fn call(&self, action: &str, payload: &Value) -> Result<Value, TencentError> {
         let body = payload.to_string();
         let timestamp = Utc::now().timestamp();
-        let (auth, _date) =
-            authorization(&self.secret_id, &self.secret_key, &self.service, &self.host, &body, timestamp);
+        let (auth, _date) = authorization(
+            &self.secret_id,
+            &self.secret_key,
+            &self.service,
+            &self.host,
+            &body,
+            timestamp,
+        );
         let url = format!("{}/", self.endpoint);
         debug!(action, service = %self.service, "调用腾讯云 API");
         let mut request = self
@@ -305,9 +311,14 @@ mod tests {
 
     #[test]
     fn debug_never_prints_secrets() {
-        let client =
-            TencentClient::new("AKID-secret-id", "super-secret-key", "dnspod", "2021-03-23", "https://dnspod.tencentcloudapi.com")
-                .unwrap();
+        let client = TencentClient::new(
+            "AKID-secret-id",
+            "super-secret-key",
+            "dnspod",
+            "2021-03-23",
+            "https://dnspod.tencentcloudapi.com",
+        )
+        .unwrap();
         let rendered = format!("{client:?}");
         assert!(!rendered.contains("secret-id"));
         assert!(!rendered.contains("super-secret-key"));
@@ -316,6 +327,15 @@ mod tests {
     #[test]
     fn rejects_bad_endpoint() {
         assert!(TencentClient::new("a", "b", "cdn", "2018-06-06", "ftp://x").is_err());
-        assert!(TencentClient::new(" ", "b", "cdn", "2018-06-06", "https://cdn.tencentcloudapi.com").is_err());
+        assert!(
+            TencentClient::new(
+                " ",
+                "b",
+                "cdn",
+                "2018-06-06",
+                "https://cdn.tencentcloudapi.com"
+            )
+            .is_err()
+        );
     }
 }

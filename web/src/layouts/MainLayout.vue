@@ -171,7 +171,7 @@ async function onUserSelect(key: string) {
         </n-el>
         <n-dropdown :options="userOptions" trigger="click" @select="onUserSelect">
           <n-el tag="button" type="button" class="user-btn">
-            <n-avatar round :size="28" color="#e7f6ee" style="color: #18a058; font-weight: 600">
+            <n-avatar round :size="28" color="var(--fc-primary-soft)" style="color: var(--fc-primary); font-weight: 600">
               {{ auth.username.slice(0, 1).toUpperCase() || '?' }}
             </n-avatar>
             <n-el tag="span" class="user-name">{{ auth.username }}</n-el>
@@ -198,7 +198,7 @@ async function onUserSelect(key: string) {
 }
 
 .sider {
-  background: #fff;
+  background: var(--fc-surface);
 }
 
 .sider-inner {
@@ -229,15 +229,15 @@ async function onUserSelect(key: string) {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: linear-gradient(135deg, #22b573 0%, #16834b 100%);
-  box-shadow: 0 4px 10px rgba(24, 160, 88, 0.28);
+  background: linear-gradient(135deg, var(--fc-primary-hover) 0%, var(--fc-primary-deep) 100%);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--fc-primary) 28%, transparent);
 }
 
 .brand-svg {
   width: 21px;
   height: 21px;
   fill: none;
-  stroke: #fff;
+  stroke: var(--fc-surface);
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -252,13 +252,13 @@ async function onUserSelect(key: string) {
   font-weight: 700;
   letter-spacing: 0.3px;
   line-height: 1.2;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .brand-sub {
   margin-top: 2px;
   font-size: 11px;
-  color: #86909c;
+  color: var(--fc-text-tertiary);
   white-space: nowrap;
 }
 
@@ -302,7 +302,7 @@ async function onUserSelect(key: string) {
   justify-content: space-between;
   gap: 16px;
   padding: 0 24px;
-  background: #fff;
+  background: var(--fc-surface);
 }
 
 .header-left {
@@ -316,7 +316,7 @@ async function onUserSelect(key: string) {
   font-size: 17px;
   font-weight: 600;
   line-height: 1.3;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .user-btn {
@@ -332,19 +332,19 @@ async function onUserSelect(key: string) {
 }
 
 .user-btn:hover {
-  background: #f2f4f7;
+  background: var(--fc-surface-subtle);
 }
 
 .user-name {
   font-size: 13px;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .user-caret {
   width: 14px;
   height: 14px;
   fill: none;
-  stroke: #86909c;
+  stroke: var(--fc-text-tertiary);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -353,7 +353,7 @@ async function onUserSelect(key: string) {
 .content {
   flex: 1;
   min-height: 0;
-  background: #f4f6f9;
+  background: var(--fc-bg);
 }
 
 .content :deep(.n-scrollbar) {

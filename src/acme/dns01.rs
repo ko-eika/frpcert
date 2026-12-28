@@ -356,7 +356,11 @@ nameserver
         // 应答了但还没看到记录 → 继续等
         assert!(!propagation_satisfied(&[true, true], &[true, false], true));
         // 全都没应答 → 不算可见
-        assert!(!propagation_satisfied(&[false, false], &[false, false], true));
+        assert!(!propagation_satisfied(
+            &[false, false],
+            &[false, false],
+            true
+        ));
     }
 
     #[test]

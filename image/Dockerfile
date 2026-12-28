@@ -1,0 +1,22 @@
+# 运行镜像：基于宿主已有的 ubuntu:latest（不拉取 Docker Hub），二进制由本机交叉编译后上传
+# 不再内置 frpc：首次使用请在「服务管理」页挑选合适版本并下载（SHA-256 校验 + frpc -v 核对）。
+# 内置 nginx（可选功能，默认关闭）：安装 nginx 与 stream 动态模块（libnginx-mod-stream），支持 TCP 端口代理。
+FROM ubuntu:latest
+
+COPY frpcert /usr/local/bin/frpcert
+COPY ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY Shanghai /usr/share/zoneinfo/Asia/Shanghai
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends nginx libnginx-mod-stream \
+ && rm -rf /var/lib/apt/lists/* \
+ && chmod 0755 /usr/local/bin/frpcert \
+ && mkdir -p /data /usr/share/zoneinfo/Asia
+
+EXPOSE 8100
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["/usr/local/bin/frpcert", "healthcheck"]
+
+ENTRYPOINT ["/usr/local/bin/frpcert"]
+CMD ["serve"]

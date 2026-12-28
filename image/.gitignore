@@ -1,0 +1,4 @@
+# image/ 仅纳入 Dockerfile（轻量运行镜像）；二进制与证书/时区等发布产物不入库
+*
+!Dockerfile
+!.gitignore

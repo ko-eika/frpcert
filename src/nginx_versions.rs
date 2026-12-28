@@ -66,9 +66,7 @@ pub fn normalize_version(raw: &str) -> Result<String, String> {
         if part.is_empty() || part.len() > 6 || !part.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(format!("版本号格式应为 x.y.z（例如 1.30.9）：{raw}"));
         }
-        *slot = part
-            .parse()
-            .map_err(|_| format!("版本号数值过大：{raw}"))?;
+        *slot = part.parse().map_err(|_| format!("版本号数值过大：{raw}"))?;
     }
     Ok(format!("{}.{}.{}", nums[0], nums[1], nums[2]))
 }
@@ -94,9 +92,7 @@ pub fn installed_versions(data_dir: &Path) -> Vec<String> {
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
             let version = normalize_version(&name).ok()?;
-            managed_bin(data_dir, &version)
-                .is_file()
-                .then_some(version)
+            managed_bin(data_dir, &version).is_file().then_some(version)
         })
         .collect();
     versions.sort_by_key(|v| std::cmp::Reverse(version_key(v)));
@@ -251,7 +247,9 @@ pub fn parse_deb_index(html: &str) -> Vec<DebEntry> {
             });
         if chars_ok
             && let Some(entry) = parse_deb_filename(filename)
-            && !out.iter().any(|existing| existing.filename == entry.filename)
+            && !out
+                .iter()
+                .any(|existing| existing.filename == entry.filename)
         {
             out.push(entry);
         }
@@ -264,7 +262,9 @@ fn entry_rank(entry: &DebEntry, platform: &Platform, preferred: &[String]) -> Op
     if entry.arch != platform.arch {
         return None;
     }
-    preferred.iter().position(|codename| codename == &entry.codename)
+    preferred
+        .iter()
+        .position(|codename| codename == &entry.codename)
 }
 
 /// 从索引项里挑出适用于当前平台的版本（每个版本取优先级最高的 codename），版本号降序。
@@ -567,8 +567,7 @@ pub fn extract_nginx_from_deb(bytes: &[u8], max_bytes: u64) -> Result<Vec<u8>, S
             || name == "data.tar.xz"
             || name == "data.tar.gz"
             || name == "data.tar"
-    })
-    else {
+    }) else {
         return Err("不是有效的 nginx .deb 包（缺少 data.tar）".into());
     };
     let tar_bytes: Vec<u8> = if name.ends_with(".zst") {
@@ -847,7 +846,9 @@ pub fn build_view(
     };
     let system_bin = default_nginx_bin();
     let system_installed = system_bin.is_file();
-    let system_version = system_installed.then(|| detect_version(&system_bin)).flatten();
+    let system_version = system_installed
+        .then(|| detect_version(&system_bin))
+        .flatten();
 
     let installed = installed_versions(&config.data_dir);
     let mut versions = Vec::with_capacity(installed.len() + 1);
@@ -923,7 +924,18 @@ mod tests {
         assert_eq!(normalize_version("1.30.9").unwrap(), "1.30.9");
         assert_eq!(normalize_version(" v1.30.9 ").unwrap(), "1.30.9");
         assert_eq!(normalize_version("1.30.09").unwrap(), "1.30.9");
-        for bad in ["", "system", "1.30", "1.30.9.1", "1.30.", ".30.9", "../etc", "1.30.9-rc1", "a.b.c", "1.30.9/x"] {
+        for bad in [
+            "",
+            "system",
+            "1.30",
+            "1.30.9.1",
+            "1.30.",
+            ".30.9",
+            "../etc",
+            "1.30.9-rc1",
+            "a.b.c",
+            "1.30.9/x",
+        ] {
             assert!(normalize_version(bad).is_err(), "应拒绝 {bad:?}");
         }
     }
@@ -971,10 +983,17 @@ mod tests {
             package_for_version(&entries, "1.30.8", &noble).as_deref(),
             Some("nginx_1.30.8-1~jammy_amd64.deb")
         );
-        assert!(package_for_version(&entries, "1.30.9", &Platform {
-            codename: "resolute".into(),
-            arch: "arm64".into(),
-        }).is_some());
+        assert!(
+            package_for_version(
+                &entries,
+                "1.30.9",
+                &Platform {
+                    codename: "resolute".into(),
+                    arch: "arm64".into(),
+                }
+            )
+            .is_some()
+        );
         assert!(package_for_version(&entries, "9.9.9", &resolute).is_none());
     }
 
@@ -1030,10 +1049,7 @@ mod tests {
         assert_eq!(extracted, binary);
 
         // 明文 data.tar 也支持
-        let deb_plain = make_ar(&[
-            ("debian-binary", b"2.0\n"),
-            ("data.tar", &tar_bytes),
-        ]);
+        let deb_plain = make_ar(&[("debian-binary", b"2.0\n"), ("data.tar", &tar_bytes)]);
         let extracted = extract_nginx_from_deb(&deb_plain, MAX_BINARY_BYTES).unwrap();
         assert_eq!(extracted, binary);
 

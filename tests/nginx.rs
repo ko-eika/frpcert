@@ -96,9 +96,13 @@ impl Fixture {
         }
         let config = config_for(&data_dir);
         let pool = db::open(&config.data_dir).await.unwrap();
-        settings::set_value(&pool, settings::KEY_FRPC_DOWNLOAD_BASES, r#"["http://127.0.0.1:1"]"#)
-            .await
-            .unwrap();
+        settings::set_value(
+            &pool,
+            settings::KEY_FRPC_DOWNLOAD_BASES,
+            r#"["http://127.0.0.1:1"]"#,
+        )
+        .await
+        .unwrap();
         let state =
             AppState::with_provider_and_nginx_bin(config.clone(), pool.clone(), None, bin).unwrap();
         let app = api::router(state.clone());
@@ -189,7 +193,12 @@ impl Fixture {
 
     async fn enable_nginx(&self) {
         let (status, body) = self
-            .send("PUT", "/api/nginx/enabled", true, Some(json!({ "enabled": true })))
+            .send(
+                "PUT",
+                "/api/nginx/enabled",
+                true,
+                Some(json!({ "enabled": true })),
+            )
             .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["running"], true);
@@ -240,9 +249,16 @@ async fn enable_site_routes_domain_through_nginx_and_toggle_back() {
     fx.enable_nginx().await;
     let config_path = fx.config_path();
     let text = fx.config_text();
-    assert!(text.contains("listen 127.0.0.1:18080 default_server;"), "{text}");
+    assert!(
+        text.contains("listen 127.0.0.1:18080 default_server;"),
+        "{text}"
+    );
     assert!(text.contains("return 404;"), "{text}");
-    let mode = std::fs::metadata(&config_path).unwrap().permissions().mode() & 0o777;
+    let mode = std::fs::metadata(&config_path)
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
     assert_eq!(mode, 0o600, "nginx.conf 应为 0600");
 
     let (status, body) = fx
@@ -269,7 +285,10 @@ async fn enable_site_routes_domain_through_nginx_and_toggle_back() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["domain"], "app.example.com");
     assert_eq!(body["enabled"], true);
-    assert_eq!(body["routes"][1]["path"], "/music", "路径末尾斜杠应规范化去掉");
+    assert_eq!(
+        body["routes"][1]["path"], "/music",
+        "路径末尾斜杠应规范化去掉"
+    );
     let site_id = body["id"].as_i64().unwrap();
 
     let text = fx.config_text();
@@ -277,11 +296,20 @@ async fn enable_site_routes_domain_through_nginx_and_toggle_back() {
     assert!(text.contains("proxy_pass http://127.0.0.1:80;"), "{text}");
     assert!(text.contains("location = /music {"), "{text}");
     assert!(text.contains("location /music/ {"), "{text}");
-    assert!(text.contains("proxy_pass http://192.168.1.20:4533/;"), "{text}");
-    assert!(text.contains("proxy_set_header Host music.local;"), "{text}");
+    assert!(
+        text.contains("proxy_pass http://192.168.1.20:4533/;"),
+        "{text}"
+    );
+    assert!(
+        text.contains("proxy_set_header Host music.local;"),
+        "{text}"
+    );
     assert!(text.contains("proxy_set_header Connection \"\";"), "{text}");
     assert!(text.contains("location /ws/ {"), "{text}");
-    assert!(text.contains("proxy_set_header Upgrade $http_upgrade;"), "{text}");
+    assert!(
+        text.contains("proxy_set_header Upgrade $http_upgrade;"),
+        "{text}"
+    );
 
     let (status, view) = fx.get("/api/nginx/config").await;
     assert_eq!(status, StatusCode::OK, "{view}");
@@ -290,16 +318,25 @@ async fn enable_site_routes_domain_through_nginx_and_toggle_back() {
     assert!(view["warnings"].as_array().unwrap().is_empty(), "{view}");
 
     // frpc 预览：启用的站点域名改走 nginx，并固定 Host 为该域名
-    let frpc = frpcert::frpc::config_view(&fx.config, &fx.pool).await.unwrap();
-    assert!(frpc.content.contains("localAddr = \"127.0.0.1:18080\""), "{}", frpc.content);
+    let frpc = frpcert::frpc::config_view(&fx.config, &fx.pool)
+        .await
+        .unwrap();
     assert!(
-        frpc.content.contains("hostHeaderRewrite = \"app.example.com\""),
+        frpc.content.contains("localAddr = \"127.0.0.1:18080\""),
+        "{}",
+        frpc.content
+    );
+    assert!(
+        frpc.content
+            .contains("hostHeaderRewrite = \"app.example.com\""),
         "{}",
         frpc.content
     );
     // 受管代理视图标记 via_nginx
     let sites = core::list_sites(&fx.pool).await.unwrap();
-    let settings_now = settings::Settings::load(&fx.pool, &fx.config).await.unwrap();
+    let settings_now = settings::Settings::load(&fx.pool, &fx.config)
+        .await
+        .unwrap();
     let rows = domains::list(&fx.pool).await.unwrap();
     let views = frpcert::frpc::managed_proxy_views_with_nginx(
         &rows,
@@ -321,9 +358,19 @@ async fn enable_site_routes_domain_through_nginx_and_toggle_back() {
     assert_eq!(body["enabled"], false);
     let text = fx.config_text();
     assert!(!text.contains("server_name app.example.com;"), "{text}");
-    let frpc = frpcert::frpc::config_view(&fx.config, &fx.pool).await.unwrap();
-    assert!(frpc.content.contains("localAddr = \"127.0.0.1:80\""), "{}", frpc.content);
-    assert!(!frpc.content.contains("127.0.0.1:18080"), "{}", frpc.content);
+    let frpc = frpcert::frpc::config_view(&fx.config, &fx.pool)
+        .await
+        .unwrap();
+    assert!(
+        frpc.content.contains("localAddr = \"127.0.0.1:80\""),
+        "{}",
+        frpc.content
+    );
+    assert!(
+        !frpc.content.contains("127.0.0.1:18080"),
+        "{}",
+        frpc.content
+    );
 
     // 停用后不再经 nginx
     let views = frpcert::frpc::managed_proxy_views_with_nginx(
@@ -477,7 +524,12 @@ async fn config_change_uses_graceful_reload_and_keeps_master_pid() {
     assert!(reloads.contains("hup"), "{reloads}");
     let (_, view) = fx.get("/api/nginx/config").await;
     assert_eq!(view["applied"], true, "{view}");
-    assert!(view["content"].as_str().unwrap().contains("server_name app.example.com;"));
+    assert!(
+        view["content"]
+            .as_str()
+            .unwrap()
+            .contains("server_name app.example.com;")
+    );
 }
 
 #[tokio::test]
@@ -536,7 +588,14 @@ async fn stream_proxy_requires_module_and_checks_conflicts() {
         "upstream": "192.168.1.5:3389"
     });
     // 没有 stream 模块时保存失败并回滚
-    let (status, body) = fx.send("POST", "/api/nginx/streams", true, Some(stream_body.clone())).await;
+    let (status, body) = fx
+        .send(
+            "POST",
+            "/api/nginx/streams",
+            true,
+            Some(stream_body.clone()),
+        )
+        .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     let message = body["error"]["message"].as_str().unwrap();
     assert!(message.contains("stream"), "{message}");
@@ -548,7 +607,9 @@ async fn stream_proxy_requires_module_and_checks_conflicts() {
     let module_path = modules.join("ngx_stream_module.so");
     std::fs::write(&module_path, "fake module").unwrap();
 
-    let (status, stream) = fx.send("POST", "/api/nginx/streams", true, Some(stream_body)).await;
+    let (status, stream) = fx
+        .send("POST", "/api/nginx/streams", true, Some(stream_body))
+        .await;
     assert_eq!(status, StatusCode::OK, "{stream}");
     assert_eq!(stream["name"], "rdp");
     assert_eq!(stream["listen_addr"], "0.0.0.0");
@@ -576,7 +637,10 @@ async fn stream_proxy_requires_module_and_checks_conflicts() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"]["message"].as_str().unwrap().contains("占用"), "{body}");
+    assert!(
+        body["error"]["message"].as_str().unwrap().contains("占用"),
+        "{body}"
+    );
 
     // 占用 nginx HTTP 端口
     let (status, body) = fx
@@ -622,7 +686,10 @@ async fn stream_proxy_requires_module_and_checks_conflicts() {
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert!(
-        body["error"]["message"].as_str().unwrap().contains("面板监听端口"),
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("面板监听端口"),
         "{body}"
     );
 
@@ -668,7 +735,12 @@ async fn stream_proxy_requires_module_and_checks_conflicts() {
         .await;
     assert_eq!(status, StatusCode::OK);
     let (status, _) = fx
-        .send("DELETE", &format!("/api/nginx/streams/{stream_id}"), true, None)
+        .send(
+            "DELETE",
+            &format!("/api/nginx/streams/{stream_id}"),
+            true,
+            None,
+        )
         .await;
     assert_eq!(status, StatusCode::OK);
     assert!(core::list_streams(&fx.pool).await.unwrap().is_empty());
@@ -691,7 +763,13 @@ async fn site_domain_must_be_managed_and_unique() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"]["message"].as_str().unwrap().contains("域名管理"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("域名管理"),
+        "{body}"
+    );
 
     fx.add_domain("app.example.com").await;
     fx.add_domain("app2.example.com").await;
@@ -699,9 +777,13 @@ async fn site_domain_must_be_managed_and_unique() {
         "domain": "app.example.com",
         "routes": [{ "path": "/", "upstream": "http://127.0.0.1:80" }]
     });
-    let (status, _) = fx.send("POST", "/api/nginx/sites", true, Some(payload.clone())).await;
+    let (status, _) = fx
+        .send("POST", "/api/nginx/sites", true, Some(payload.clone()))
+        .await;
     assert_eq!(status, StatusCode::OK);
-    let (status, body) = fx.send("POST", "/api/nginx/sites", true, Some(payload)).await;
+    let (status, body) = fx
+        .send("POST", "/api/nginx/sites", true, Some(payload))
+        .await;
     assert_eq!(status, StatusCode::CONFLICT, "{body}");
 
     let (status, second) = fx
@@ -772,7 +854,10 @@ async fn http_port_changes_validate_and_roll_back() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["http_port"], 8088);
     assert_eq!(body["http_listen"], "127.0.0.1:8088");
-    assert!(fx.config_text().contains("listen 127.0.0.1:8088 default_server;"));
+    assert!(
+        fx.config_text()
+            .contains("listen 127.0.0.1:8088 default_server;")
+    );
 
     let panel_port = fx
         .config
@@ -791,7 +876,13 @@ async fn http_port_changes_validate_and_roll_back() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"]["message"].as_str().unwrap().contains("面板监听端口"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("面板监听端口"),
+        "{body}"
+    );
     let (status, _) = fx
         .send(
             "PUT",
@@ -801,9 +892,14 @@ async fn http_port_changes_validate_and_roll_back() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let settings = settings::Settings::load(&fx.pool, &fx.config).await.unwrap();
+    let settings = settings::Settings::load(&fx.pool, &fx.config)
+        .await
+        .unwrap();
     assert_eq!(settings.nginx_http_port, 8088, "失败的端口修改不应落库");
-    assert!(fx.config_text().contains("listen 127.0.0.1:8088 default_server;"));
+    assert!(
+        fx.config_text()
+            .contains("listen 127.0.0.1:8088 default_server;")
+    );
 
     // 启用某个 TCP 代理占用 8444 后，HTTP 端口不能改成 8444
     let modules = fx.data_dir.join("nginx").join("modules");
@@ -832,7 +928,13 @@ async fn http_port_changes_validate_and_roll_back() {
         )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"]["message"].as_str().unwrap().contains("TCP 代理"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("TCP 代理"),
+        "{body}"
+    );
 }
 
 #[tokio::test]
@@ -844,15 +946,26 @@ async fn missing_binary_fails_enable_and_keeps_disabled() {
     assert_eq!(body["installed"], false);
     assert_eq!(body["running"], false);
     let (status, body) = fx
-        .send("PUT", "/api/nginx/enabled", true, Some(json!({ "enabled": true })))
+        .send(
+            "PUT",
+            "/api/nginx/enabled",
+            true,
+            Some(json!({ "enabled": true })),
+        )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"]["message"].as_str().unwrap().contains("未找到 nginx"), "{body}");
-    let settings = settings::Settings::load(&fx.pool, &fx.config).await.unwrap();
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("未找到 nginx"),
+        "{body}"
+    );
+    let settings = settings::Settings::load(&fx.pool, &fx.config)
+        .await
+        .unwrap();
     assert!(!settings.nginx_enabled, "启用失败应回滚开关");
-    let (status, body) = fx
-        .send("POST", "/api/nginx/restart", true, None)
-        .await;
+    let (status, body) = fx.send("POST", "/api/nginx/restart", true, None).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
 }
 
@@ -924,16 +1037,26 @@ async fn domain_rename_and_delete_keep_sites_in_sync() {
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
     loop {
         let text = fx.config_text();
-        if !text.contains("server_name renamed.example.com;") && !text.contains("server_name app.example.com;") {
+        if !text.contains("server_name renamed.example.com;")
+            && !text.contains("server_name app.example.com;")
+        {
             break;
         }
-        assert!(tokio::time::Instant::now() < deadline, "超时：删除域名后 nginx 配置未更新");
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "超时：删除域名后 nginx 配置未更新"
+        );
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
 
     // 关闭 nginx 应停止进程
     let (status, body) = fx
-        .send("PUT", "/api/nginx/enabled", true, Some(json!({ "enabled": false })))
+        .send(
+            "PUT",
+            "/api/nginx/enabled",
+            true,
+            Some(json!({ "enabled": false })),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["running"], false);

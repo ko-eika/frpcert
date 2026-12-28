@@ -223,9 +223,7 @@ pub async fn update(
                 if let Some(secret) = &ali.secret {
                     let value = settings::validate_credential(secret, "阿里云 AccessKey Secret ")
                         .map_err(ApiError::BadRequest)?;
-                    if !value.is_empty()
-                        && current.ali_secret.as_deref() != Some(value.as_str())
-                    {
+                    if !value.is_empty() && current.ali_secret.as_deref() != Some(value.as_str()) {
                         current.ali_secret = Some(value);
                         changed.push("cloud.aliyun");
                     }
@@ -281,8 +279,8 @@ pub async fn update(
             }
         }
         if let Some(days) = notify.events_retention_days {
-            let days = settings::validate_events_retention_days(days)
-                .map_err(ApiError::BadRequest)?;
+            let days =
+                settings::validate_events_retention_days(days).map_err(ApiError::BadRequest)?;
             if days != current.events_retention_days {
                 current.events_retention_days = days;
                 changed.push(settings::KEY_EVENTS_RETENTION_DAYS);
@@ -292,8 +290,8 @@ pub async fn update(
 
     if let Some(frpc) = &payload.frpc {
         if let Some(version) = &frpc.version {
-            let version = settings::validate_frpc_version_selection(version)
-                .map_err(ApiError::BadRequest)?;
+            let version =
+                settings::validate_frpc_version_selection(version).map_err(ApiError::BadRequest)?;
             if version != current.frpc_version {
                 // 允许先选未安装的托管版本：随后触发的 apply / 手动重启会自动下载安装。
                 let bin = frpc_versions::managed_bin(&state.config.data_dir, &version);
@@ -303,7 +301,11 @@ pub async fn update(
                     "info",
                     &format!(
                         "已选择 frpc 版本 {version}{}",
-                        if bin.is_file() { "" } else { "（未安装，应用或重启时自动下载安装）" }
+                        if bin.is_file() {
+                            ""
+                        } else {
+                            "（未安装，应用或重启时自动下载安装）"
+                        }
                     ),
                 )
                 .await;
@@ -320,8 +322,8 @@ pub async fn update(
         }
         if let Some(transport) = &frpc.transport {
             if let Some(protocol) = &transport.protocol {
-                let protocol =
-                    settings::validate_transport_protocol(protocol).map_err(ApiError::BadRequest)?;
+                let protocol = settings::validate_transport_protocol(protocol)
+                    .map_err(ApiError::BadRequest)?;
                 if protocol != current.frpc_transport.protocol {
                     current.frpc_transport.protocol = protocol;
                     changed.push(settings::KEY_FRPC_TRANSPORT_PROTOCOL);
@@ -350,8 +352,8 @@ pub async fn update(
                 }
             }
             if let Some(timeout) = transport.heartbeat_timeout {
-                let timeout = settings::validate_heartbeat_timeout(timeout)
-                    .map_err(ApiError::BadRequest)?;
+                let timeout =
+                    settings::validate_heartbeat_timeout(timeout).map_err(ApiError::BadRequest)?;
                 if timeout != current.frpc_transport.heartbeat_timeout {
                     current.frpc_transport.heartbeat_timeout = timeout;
                     changed.push(settings::KEY_FRPC_TRANSPORT_HEARTBEAT_TIMEOUT);
@@ -380,8 +382,8 @@ pub async fn update(
                 }
             }
             if let Some(max_days) = log.max_days {
-                let max_days = settings::validate_log_max_days(max_days)
-                    .map_err(ApiError::BadRequest)?;
+                let max_days =
+                    settings::validate_log_max_days(max_days).map_err(ApiError::BadRequest)?;
                 if max_days != current.frpc_log_max_days {
                     current.frpc_log_max_days = max_days;
                     changed.push(settings::KEY_FRPC_LOG_MAX_DAYS);

@@ -39,8 +39,10 @@ RUN apt-get update \
 
 COPY --from=builder /build/target/release/frpcert /usr/local/bin/frpcert
 
-EXPOSE 8090
+EXPOSE 8100
 VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["/usr/local/bin/frpcert", "healthcheck"]
 
 # v1 以 root 运行，便于直接挂载宿主机 ./data（见 PLAN.md §9）。
 # 如需非 root：docker run --user 1000:1000，并确保宿主机 data 目录属于 1000。

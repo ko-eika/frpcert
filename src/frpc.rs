@@ -87,13 +87,7 @@ pub fn render_config(
     custom_proxies: &[CustomProxy],
     data_dir: &Path,
 ) -> RenderOutput {
-    render_config_with_nginx(
-        settings,
-        domains,
-        custom_proxies,
-        &HashMap::new(),
-        data_dir,
-    )
+    render_config_with_nginx(settings, domains, custom_proxies, &HashMap::new(), data_dir)
 }
 
 /// 渲染 `frpc.toml`：
@@ -189,7 +183,10 @@ pub fn render_config_with_nginx(
         ));
     }
     if !settings.frpc_log_to.is_empty() {
-        log_lines.push_str(&format!("log.to = {}\n", toml_string(&settings.frpc_log_to)));
+        log_lines.push_str(&format!(
+            "log.to = {}\n",
+            toml_string(&settings.frpc_log_to)
+        ));
     }
     if settings.frpc_log_max_days != DEFAULT_LOG_MAX_DAYS {
         log_lines.push_str(&format!("log.maxDays = {}\n", settings.frpc_log_max_days));
@@ -804,7 +801,9 @@ impl Actor {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = command.spawn().map_err(|err| format!("启动 frpc 失败：{err}"))?;
+        let mut child = command
+            .spawn()
+            .map_err(|err| format!("启动 frpc 失败：{err}"))?;
         if let Some(stdout) = child.stdout.take() {
             spawn_log_reader(stdout, false, self.stderr_tail.clone(), self.secret.clone());
         }
@@ -837,7 +836,10 @@ impl Actor {
         }
         #[cfg(not(unix))]
         let _ = pid;
-        if tokio::time::timeout(STOP_GRACE, child.wait()).await.is_err() {
+        if tokio::time::timeout(STOP_GRACE, child.wait())
+            .await
+            .is_err()
+        {
             warn!(?pid, "frpc 未在宽限期内退出，强制结束");
             let _ = child.start_kill();
             let _ = child.wait().await;
@@ -858,14 +860,19 @@ impl Actor {
         self.set_bin(&settings.frpc_version);
         if settings.frpc_version.is_empty() {
             // 首次使用还没有选择过版本：不替用户自动下载默认版本，等用户在页面上挑。
-            let message =
-                "尚未选择 frpc 版本：请在「穿透服务」页选择并下载合适的版本".to_string();
+            let message = "尚未选择 frpc 版本：请在「穿透服务」页选择并下载合适的版本".to_string();
             self.record_last_apply(false, message.clone()).await;
             return Err(message);
         }
         if let Err(message) = self.ensure_selected_installed(&settings.frpc_version).await {
             self.record_last_apply(false, message.clone()).await;
-            db::log_event(&self.db, None, "error", &format!("应用 frpc 配置失败：{message}")).await;
+            db::log_event(
+                &self.db,
+                None,
+                "error",
+                &format!("应用 frpc 配置失败：{message}"),
+            )
+            .await;
             return Err(message);
         }
         if !self.bin.is_file() {
@@ -948,9 +955,7 @@ impl Actor {
         // 2. 备份旧配置并原子替换（两者都含 frps token，权限 0600）
         let previous_config = std::fs::read_to_string(&config_path).ok();
         let had_previous = config_path.is_file();
-        if had_previous
-            && let Err(err) = copy_private_file(&config_path, &backup_path)
-        {
+        if had_previous && let Err(err) = copy_private_file(&config_path, &backup_path) {
             let _ = std::fs::remove_file(&temp);
             return Err(self.fail_apply(format!("备份 frpc.toml 失败：{err}")).await);
         }
@@ -979,8 +984,13 @@ impl Actor {
                     );
                     self.cert_hashes = Some(new_cert_hashes);
                     let result = self.record_last_apply(true, message.clone()).await;
-                    db::log_event(&self.db, None, "info", &format!("frpc 配置已应用：{message}"))
-                        .await;
+                    db::log_event(
+                        &self.db,
+                        None,
+                        "info",
+                        &format!("frpc 配置已应用：{message}"),
+                    )
+                    .await;
                     self.backoff = INITIAL_BACKOFF;
                     return Ok(result);
                 }
@@ -1000,7 +1010,9 @@ impl Actor {
         // 4. 重启并观察
         self.stop_child().await;
         if let Err(err) = self.spawn_child().await {
-            let message = self.rollback(had_previous, self.cert_hashes.clone(), err).await;
+            let message = self
+                .rollback(had_previous, self.cert_hashes.clone(), err)
+                .await;
             return Err(message);
         }
         if !self.observe.is_zero() {
@@ -1027,19 +1039,24 @@ impl Actor {
                 Some(tail) => format!("frpc 启动后立即退出（退出码 {code_text}：{tail}）"),
                 None => format!("frpc 启动后立即退出（退出码 {code_text}）"),
             };
-            let message = self.rollback(had_previous, self.cert_hashes.clone(), reason).await;
+            let message = self
+                .rollback(had_previous, self.cert_hashes.clone(), reason)
+                .await;
             return Err(message);
         }
 
         // 5. 成功
         self.cert_hashes = Some(new_cert_hashes);
-        let message = apply_success_message(
-            "已应用并重启 frpc",
-            rendered.proxy_count,
-            &rendered.skipped,
-        );
+        let message =
+            apply_success_message("已应用并重启 frpc", rendered.proxy_count, &rendered.skipped);
         let result = self.record_last_apply(true, message.clone()).await;
-        db::log_event(&self.db, None, "info", &format!("frpc 配置已应用：{message}")).await;
+        db::log_event(
+            &self.db,
+            None,
+            "info",
+            &format!("frpc 配置已应用：{message}"),
+        )
+        .await;
         self.backoff = INITIAL_BACKOFF;
         Ok(result)
     }
@@ -1068,7 +1085,13 @@ impl Actor {
     /// 记录一次“没动现有进程”的失败（verify 失败等）。
     async fn fail_apply(&mut self, message: String) -> String {
         self.record_last_apply(false, message.clone()).await;
-        db::log_event(&self.db, None, "error", &format!("应用 frpc 配置失败：{message}")).await;
+        db::log_event(
+            &self.db,
+            None,
+            "error",
+            &format!("应用 frpc 配置失败：{message}"),
+        )
+        .await;
         message
     }
 
@@ -1126,8 +1149,8 @@ impl Actor {
         };
         self.set_bin(&settings.frpc_version);
         if settings.frpc_version.is_empty() {
-            let message = "重启 frpc 失败：尚未选择 frpc 版本，请先在「穿透服务」页选择并下载"
-                .to_string();
+            let message =
+                "重启 frpc 失败：尚未选择 frpc 版本，请先在「穿透服务」页选择并下载".to_string();
             self.record_last_apply(false, message.clone()).await;
             return Err(message);
         }
@@ -1200,11 +1223,7 @@ impl Actor {
 }
 
 async fn wait_child(child: &mut Option<Child>) -> std::io::Result<std::process::ExitStatus> {
-    child
-        .as_mut()
-        .expect("仅在 child 存在时等待")
-        .wait()
-        .await
+    child.as_mut().expect("仅在 child 存在时等待").wait().await
 }
 
 async fn sleep_until_opt(deadline: Option<Instant>) {
@@ -1356,8 +1375,8 @@ pub fn managed_proxy_views_with_nginx(
         .iter()
         .map(|row| {
             let cert_dir = domains::cert_dir(data_dir, &row.domain);
-            let has_cert = cert_dir.join("fullchain.pem").is_file()
-                && cert_dir.join("privkey.pem").is_file();
+            let has_cert =
+                cert_dir.join("fullchain.pem").is_file() && cert_dir.join("privkey.pem").is_file();
             let enabled = row.enabled != 0;
             let status = if !enabled {
                 MANAGED_DISABLED
@@ -1494,8 +1513,7 @@ pub async fn config_view(
         Some((at, _)) => (true, Some(at)),
         None => (false, None),
     };
-    let managed_proxies =
-        managed_proxy_views_with_nginx(&rows, &nginx_routes, &config.data_dir);
+    let managed_proxies = managed_proxy_views_with_nginx(&rows, &nginx_routes, &config.data_dir);
     Ok(FrpcConfigView {
         path: path.display().to_string(),
         exists,
@@ -1698,8 +1716,16 @@ requestHeaders.set.x-from-where = "frp"
         let mut blog = row(1, "blog.example.com");
         blog.proxy_name = "blog".into();
         let rendered = render_config(&settings(), &[blog], &[], data_dir);
-        assert!(rendered.toml.contains("name = \"blog\"\n"), "{}", rendered.toml);
-        assert!(!rendered.toml.contains("name = \"web-1\""), "{}", rendered.toml);
+        assert!(
+            rendered.toml.contains("name = \"blog\"\n"),
+            "{}",
+            rendered.toml
+        );
+        assert!(
+            !rendered.toml.contains("name = \"web-1\""),
+            "{}",
+            rendered.toml
+        );
     }
 
     #[test]
@@ -1711,7 +1737,11 @@ requestHeaders.set.x-from-where = "frp"
         s.frps_auth_token = "a\"b\\c\nd\te".into();
         s.frps_login_fail_exit = true;
         let rendered = render_config(&s, &[row(1, "app.example.com")], &[], data_dir);
-        assert!(rendered.toml.contains("auth.token = \"a\\\"b\\\\c\\nd\\te\""));
+        assert!(
+            rendered
+                .toml
+                .contains("auth.token = \"a\\\"b\\\\c\\nd\\te\"")
+        );
         assert!(rendered.toml.contains("loginFailExit = true"));
         assert_eq!(toml_string("a\u{1}b"), "\"a\\u0001b\"");
     }
@@ -1757,7 +1787,10 @@ requestHeaders.set.x-from-where = "frp"
         assert!(toml.contains("transport.protocol = \"quic\"\n"), "{toml}");
         assert!(toml.contains("transport.poolCount = 4\n"), "{toml}");
         assert!(toml.contains("transport.tcpMux = false\n"), "{toml}");
-        assert!(toml.contains("transport.heartbeatInterval = 15\n"), "{toml}");
+        assert!(
+            toml.contains("transport.heartbeatInterval = 15\n"),
+            "{toml}"
+        );
         assert!(toml.contains("transport.heartbeatTimeout = 45\n"), "{toml}");
         assert!(toml.contains("transport.tls.enable = false\n"), "{toml}");
         assert!(toml.contains("log.level = \"debug\"\n"), "{toml}");
@@ -1796,11 +1829,24 @@ requestHeaders.set.x-from-where = "frp"
                 updated_at: "2026-01-01T00:00:00Z".into(),
             },
         ];
-        let rendered = render_config(&settings(), &[row(1, "app.example.com")], &customs, data_dir);
+        let rendered = render_config(
+            &settings(),
+            &[row(1, "app.example.com")],
+            &customs,
+            data_dir,
+        );
         assert_eq!(rendered.proxy_count, 2, "1 个受管 + 1 个启用中的自定义代理");
-        assert!(rendered.toml.contains("name = \"minecraft\""), "{}", rendered.toml);
+        assert!(
+            rendered.toml.contains("name = \"minecraft\""),
+            "{}",
+            rendered.toml
+        );
         assert!(rendered.toml.contains("## 我的世界"), "{}", rendered.toml);
-        assert!(!rendered.toml.contains("name = \"paused\""), "{}", rendered.toml);
+        assert!(
+            !rendered.toml.contains("name = \"paused\""),
+            "{}",
+            rendered.toml
+        );
         // 合成后的配置必须是合法 TOML，且 proxies 数组有 2 项
         let parsed: toml::Table = toml::from_str(&rendered.toml).unwrap();
         assert_eq!(parsed["proxies"].as_array().unwrap().len(), 2);

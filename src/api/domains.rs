@@ -105,10 +105,11 @@ fn validate(payload: &DomainPayload, own_id: Option<i64>) -> Result<ValidatedDom
         payload.enabled,
     )
     .map_err(ApiError::BadRequest)?;
-    input.proxy_name = domains::normalize_proxy_name(&payload.proxy_name, own_id)
-        .map_err(ApiError::BadRequest)?;
-    input.dns_provider = domains::normalize_dns_provider(payload.dns_provider.as_deref().unwrap_or(""))
-        .map_err(ApiError::BadRequest)?;
+    input.proxy_name =
+        domains::normalize_proxy_name(&payload.proxy_name, own_id).map_err(ApiError::BadRequest)?;
+    input.dns_provider =
+        domains::normalize_dns_provider(payload.dns_provider.as_deref().unwrap_or(""))
+            .map_err(ApiError::BadRequest)?;
     Ok(input)
 }
 
@@ -186,7 +187,12 @@ pub async fn create(
     let payload = parse_payload(payload)?;
     let input = validate(&payload, None)?;
     ensure_proxy_name_available(&state, &input.proxy_name, None).await?;
-    let cert_source = match payload.cert_source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    let cert_source = match payload
+        .cert_source
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         None => domains::CERT_SOURCE_ACME,
         Some(raw) => cert_source_from_raw(raw)?,
     };
@@ -239,7 +245,9 @@ pub async fn create(
             .to_rfc3339_opts(SecondsFormat::Secs, true);
         let uploaded_at = db::now_iso();
         domains::record_uploaded(&state.db, row.id, &not_after, &uploaded_at).await?;
-        row = domains::get(&state.db, row.id).await?.ok_or(ApiError::NotFound)?;
+        row = domains::get(&state.db, row.id)
+            .await?
+            .ok_or(ApiError::NotFound)?;
         db::log_event(
             &state.db,
             Some(row.id),
@@ -346,22 +354,28 @@ pub async fn update(
         notes.push("DNS 服务商变更");
     }
     if (existing.enabled != 0) != input.enabled {
-        notes.push(if input.enabled { "已启用" } else { "已停用" });
+        notes.push(if input.enabled {
+            "已启用"
+        } else {
+            "已停用"
+        });
     }
     if switch_to_acme {
         domains::mark_acme(&state.db, id).await?;
-        row = domains::get(&state.db, id).await?.ok_or(ApiError::NotFound)?;
+        row = domains::get(&state.db, id)
+            .await?
+            .ok_or(ApiError::NotFound)?;
         notes.push("证书方式改为自动签发");
-    } else if cert_input_changed
-        && row.cert_source == domains::CERT_SOURCE_UPLOAD
-    {
+    } else if cert_input_changed && row.cert_source == domains::CERT_SOURCE_UPLOAD {
         domains::record_error(
             &state.db,
             id,
             "域名或附加域名已变更，自定义上传证书可能不再匹配，请重新上传证书",
         )
         .await?;
-        row = domains::get(&state.db, id).await?.ok_or(ApiError::NotFound)?;
+        row = domains::get(&state.db, id)
+            .await?
+            .ok_or(ApiError::NotFound)?;
         notes.push("自定义证书需重新上传");
     }
     let detail = if notes.is_empty() {
@@ -376,8 +390,8 @@ pub async fn update(
         &format!("修改域名 {}（{detail}）", row.domain),
     )
     .await;
-    let should_trigger = switch_to_acme
-        || (cert_input_changed && row.cert_source != domains::CERT_SOURCE_UPLOAD);
+    let should_trigger =
+        switch_to_acme || (cert_input_changed && row.cert_source != domains::CERT_SOURCE_UPLOAD);
     if should_trigger {
         state.certs.trigger(row.id).await;
     }
@@ -403,7 +417,9 @@ pub async fn toggle_enabled(
         return Err(ApiError::NotFound);
     };
     domains::set_enabled(&state.db, id, payload.enabled).await?;
-    let row = domains::get(&state.db, id).await?.ok_or(ApiError::NotFound)?;
+    let row = domains::get(&state.db, id)
+        .await?
+        .ok_or(ApiError::NotFound)?;
     db::log_event(
         &state.db,
         Some(row.id),
@@ -528,7 +544,9 @@ pub async fn upload_cert(
         .to_rfc3339_opts(SecondsFormat::Secs, true);
     let uploaded_at = db::now_iso();
     domains::record_uploaded(&state.db, id, &not_after, &uploaded_at).await?;
-    let row = domains::get(&state.db, id).await?.ok_or(ApiError::NotFound)?;
+    let row = domains::get(&state.db, id)
+        .await?
+        .ok_or(ApiError::NotFound)?;
     db::log_event(
         &state.db,
         Some(id),

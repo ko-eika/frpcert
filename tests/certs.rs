@@ -211,7 +211,11 @@ async fn list_domains(app: &Router, cookie: &str) -> Vec<Value> {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    body_json(response).await.as_array().cloned().unwrap_or_default()
+    body_json(response)
+        .await
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
 }
 
 async fn domain_by_id(app: &Router, cookie: &str, id: i64) -> Value {
@@ -225,7 +229,13 @@ async fn domain_by_id(app: &Router, cookie: &str, id: i64) -> Value {
 async fn create_domain(app: &Router, cookie: &str, csrf: &str, payload: &Value) -> i64 {
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", cookie, Some(csrf), payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            cookie,
+            Some(csrf),
+            payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -280,13 +290,9 @@ async fn issue_success_writes_cert_updates_db_and_logs_event() {
     let provider = MockProvider::new(MockMode::Succeed);
     let (app, state) = test_app(dir.path(), as_provider(&provider), &[]).await;
     // staging / 邮箱走系统设置（不再有环境变量兜底）
-    frpcert::settings::set_value(
-        &state.db,
-        frpcert::settings::KEY_ACME_STAGING,
-        "true",
-    )
-    .await
-    .unwrap();
+    frpcert::settings::set_value(&state.db, frpcert::settings::KEY_ACME_STAGING, "true")
+        .await
+        .unwrap();
     frpcert::settings::set_value(
         &state.db,
         frpcert::settings::KEY_ACME_EMAIL,
@@ -310,7 +316,10 @@ async fn issue_success_writes_cert_updates_db_and_logs_event() {
     .await;
 
     let domain = wait_domain_status(&app, &cookie, id, "valid").await;
-    assert!(domain["cert"]["days_left"].as_i64().unwrap() > 30, "{domain}");
+    assert!(
+        domain["cert"]["days_left"].as_i64().unwrap() > 30,
+        "{domain}"
+    );
     assert!(domain["cert"]["not_before"].is_string());
     assert!(domain["cert"]["not_after"].is_string());
     assert!(domain["cert"]["last_renew_at"].is_string());
@@ -727,8 +736,7 @@ async fn issue_success_applies_frpc_config() {
     let mut applied = false;
     while tokio::time::Instant::now() < deadline {
         let config = std::fs::read_to_string(dir.path().join("frpc.toml")).unwrap_or_default();
-        if config.contains("customDomains = [\"app.example.com\"]") && state.frpc.status().running
-        {
+        if config.contains("customDomains = [\"app.example.com\"]") && state.frpc.status().running {
             applied = true;
             break;
         }

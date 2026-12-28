@@ -63,13 +63,16 @@ impl InstantAcmeProvider {
     }
 
     async fn account(&self, staging: bool, email: Option<&str>) -> Result<Account, CertError> {
-        let path = self
-            .account_dir
-            .join(if staging { "account-staging.json" } else { "account-prod.json" });
+        let path = self.account_dir.join(if staging {
+            "account-staging.json"
+        } else {
+            "account-prod.json"
+        });
         if let Some(bytes) = read_optional(&path).await? {
-            let credentials: AccountCredentials = serde_json::from_slice(&bytes).map_err(|err| {
-                CertError::Other(format!("ACME 账户文件 {} 无法解析：{err}", path.display()))
-            })?;
+            let credentials: AccountCredentials =
+                serde_json::from_slice(&bytes).map_err(|err| {
+                    CertError::Other(format!("ACME 账户文件 {} 无法解析：{err}", path.display()))
+                })?;
             info!(path = %path.display(), "复用已有 ACME 账户");
             return Ok(Account::builder()?.from_credentials(credentials).await?);
         }
@@ -165,9 +168,7 @@ impl InstantAcmeProvider {
             }
         }
 
-        let status = order
-            .poll_ready(&retry_policy(READY_TIMEOUT))
-            .await?;
+        let status = order.poll_ready(&retry_policy(READY_TIMEOUT)).await?;
         if status != OrderStatus::Ready {
             return Err(CertError::Other(format!(
                 "订单未就绪（{status:?}）：{}",
@@ -192,16 +193,20 @@ impl CertProvider for InstantAcmeProvider {
             "开始签发证书"
         );
 
-        let dns = self.providers.get(&req.dns_provider).cloned().ok_or_else(|| {
-            CertError::DnsUnavailable(format!(
-                "未配置{}的 API 凭证（{}）",
-                req.dns_provider.label(),
-                match req.dns_provider {
-                    DnsProviderKind::Aliyun => "阿里云 AccessKey ID / Secret",
-                    DnsProviderKind::Tencent => "腾讯云 SecretId / SecretKey",
-                }
-            ))
-        })?;
+        let dns = self
+            .providers
+            .get(&req.dns_provider)
+            .cloned()
+            .ok_or_else(|| {
+                CertError::DnsUnavailable(format!(
+                    "未配置{}的 API 凭证（{}）",
+                    req.dns_provider.label(),
+                    match req.dns_provider {
+                        DnsProviderKind::Aliyun => "阿里云 AccessKey ID / Secret",
+                        DnsProviderKind::Tencent => "腾讯云 SecretId / SecretKey",
+                    }
+                ))
+            })?;
         let account = self.account(req.staging, req.email.as_deref()).await?;
         let identifiers: Vec<Identifier> = names.iter().cloned().map(Identifier::Dns).collect();
         let mut order = account.new_order(&NewOrder::new(&identifiers)).await?;
@@ -209,7 +214,13 @@ impl CertProvider for InstantAcmeProvider {
 
         let mut presented: Vec<PresentedRecord> = Vec::new();
         let result = self
-            .run_order(&dns, &mut order, &csr_der, &mut presented, req.propagation_timeout)
+            .run_order(
+                &dns,
+                &mut order,
+                &csr_der,
+                &mut presented,
+                req.propagation_timeout,
+            )
             .await;
         for record in &presented {
             if let Err(err) = dns.cleanup(record).await {

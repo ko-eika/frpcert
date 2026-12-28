@@ -24,7 +24,13 @@ const PASSWORD: &str = "test-password-123";
 
 /// 写入假 nginx 脚本：`-v` 报给定版本；`-V` 输出给定的 configure 参数（决定是否内建 stream）；
 /// `-t` 校验（`fail_test` 为 true 时直接失败）；`-c` 常驻；其余退出 2。
-fn fake_nginx_script(dir: &Path, name: &str, version: &str, configure: &str, fail_test: bool) -> PathBuf {
+fn fake_nginx_script(
+    dir: &Path,
+    name: &str,
+    version: &str,
+    configure: &str,
+    fail_test: bool,
+) -> PathBuf {
     let path = dir.join(name);
     let fail_block = if fail_test {
         "  echo \"nginx: [emerg] configuration test failed\" >&2; exit 1;"
@@ -105,8 +111,7 @@ impl Fixture {
         std::fs::write(modules.join("ngx_stream_module.so"), "fake module").unwrap();
         let config = config_for(&data_dir);
         let pool = db::open(&config.data_dir).await.unwrap();
-        let state =
-            AppState::with_provider_and_nginx_bin(config, pool.clone(), None, bin).unwrap();
+        let state = AppState::with_provider_and_nginx_bin(config, pool.clone(), None, bin).unwrap();
         let app = api::router(state);
         let response = app
             .clone()
@@ -209,7 +214,12 @@ impl Fixture {
 
     async fn enable_nginx(&self) {
         let (status, body) = self
-            .send("PUT", "/api/nginx/enabled", true, Some(json!({ "enabled": true })))
+            .send(
+                "PUT",
+                "/api/nginx/enabled",
+                true,
+                Some(json!({ "enabled": true })),
+            )
             .await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["running"], true, "{body}");
@@ -261,7 +271,10 @@ async fn versions_view_lists_managed_versions_and_validates_download_bases() {
     assert_eq!(entry["active"], false);
     let bases = view["download_bases"].as_array().unwrap();
     assert_eq!(bases.len(), 1);
-    assert_eq!(bases[0], frpcert::nginx_versions::DEFAULT_NGINX_DOWNLOAD_BASE);
+    assert_eq!(
+        bases[0],
+        frpcert::nginx_versions::DEFAULT_NGINX_DOWNLOAD_BASE
+    );
 
     // 非法下载源：ftp 协议 / 带查询参数 / 空地址都拒绝
     for bad in [
@@ -271,7 +284,12 @@ async fn versions_view_lists_managed_versions_and_validates_download_bases() {
         json!(["https://user:pass@example.com/nginx"]),
     ] {
         let (status, _) = fx
-            .send("PUT", "/api/nginx/download-bases", true, Some(json!({ "bases": bad })))
+            .send(
+                "PUT",
+                "/api/nginx/download-bases",
+                true,
+                Some(json!({ "bases": bad })),
+            )
             .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "应拒绝 {bad}");
     }
@@ -294,8 +312,14 @@ async fn versions_view_lists_managed_versions_and_validates_download_bases() {
     assert_eq!(status, StatusCode::OK, "{view}");
     let bases = view["download_bases"].as_array().unwrap();
     assert_eq!(bases.len(), 2);
-    assert_eq!(bases[0], "https://nginx.org/packages/mainline/ubuntu/pool/nginx/n/nginx");
-    assert_eq!(bases[1], frpcert::nginx_versions::DEFAULT_NGINX_DOWNLOAD_BASE);
+    assert_eq!(
+        bases[0],
+        "https://nginx.org/packages/mainline/ubuntu/pool/nginx/n/nginx"
+    );
+    assert_eq!(
+        bases[1],
+        frpcert::nginx_versions::DEFAULT_NGINX_DOWNLOAD_BASE
+    );
     let stored = settings::get_value(&fx.pool, settings::KEY_NGINX_DOWNLOAD_BASES)
         .await
         .unwrap()
@@ -304,7 +328,12 @@ async fn versions_view_lists_managed_versions_and_validates_download_bases() {
 
     // 保存为空数组表示恢复默认源
     let (status, view) = fx
-        .send("PUT", "/api/nginx/download-bases", true, Some(json!({ "bases": [] })))
+        .send(
+            "PUT",
+            "/api/nginx/download-bases",
+            true,
+            Some(json!({ "bases": [] })),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_eq!(
@@ -314,7 +343,12 @@ async fn versions_view_lists_managed_versions_and_validates_download_bases() {
 
     // 写操作必须带 CSRF
     let (status, _) = fx
-        .send("PUT", "/api/nginx/download-bases", false, Some(json!({ "bases": [] })))
+        .send(
+            "PUT",
+            "/api/nginx/download-bases",
+            false,
+            Some(json!({ "bases": [] })),
+        )
         .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
@@ -333,22 +367,48 @@ async fn switching_versions_restarts_with_builtin_stream_and_rolls_back_on_failu
     );
 
     // 安装托管版本 1.30.9（`-V` 含独立 `--with-stream`，内建 stream 模块）
-    install_managed(&fx.data_dir, "1.30.9", "--with-http_ssl_module --with-stream", false);
+    install_managed(
+        &fx.data_dir,
+        "1.30.9",
+        "--with-http_ssl_module --with-stream",
+        false,
+    );
 
     // 切换前未安装的版本提示先下载
     let (status, body) = fx
-        .send("PUT", "/api/nginx/version", true, Some(json!({ "version": "9.9.9" })))
+        .send(
+            "PUT",
+            "/api/nginx/version",
+            true,
+            Some(json!({ "version": "9.9.9" })),
+        )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(body["error"]["message"].as_str().unwrap_or_default().contains("尚未安装"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("尚未安装"),
+        "{body}"
+    );
     let (status, _) = fx
-        .send("PUT", "/api/nginx/version", true, Some(json!({ "version": "../etc" })))
+        .send(
+            "PUT",
+            "/api/nginx/version",
+            true,
+            Some(json!({ "version": "../etc" })),
+        )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
     // 切换到托管版本 1.30.9
     let (status, view) = fx
-        .send("PUT", "/api/nginx/version", true, Some(json!({ "version": "1.30.9" })))
+        .send(
+            "PUT",
+            "/api/nginx/version",
+            true,
+            Some(json!({ "version": "1.30.9" })),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_eq!(view["active"], "1.30.9");
@@ -365,7 +425,10 @@ async fn switching_versions_restarts_with_builtin_stream_and_rolls_back_on_failu
     assert_eq!(st["running"], true, "{st}");
     assert_eq!(st["version"], "1.30.9", "{st}");
     assert!(
-        st["bin"].as_str().unwrap().ends_with("nginx/versions/1.30.9/nginx"),
+        st["bin"]
+            .as_str()
+            .unwrap()
+            .ends_with("nginx/versions/1.30.9/nginx"),
         "应运行托管目录里的二进制：{st}"
     );
     let conf = fx.config_text();
@@ -373,7 +436,10 @@ async fn switching_versions_restarts_with_builtin_stream_and_rolls_back_on_failu
         !conf.contains("load_module"),
         "内建 stream 的 nginx 不应输出 load_module：\n{conf}"
     );
-    assert!(conf.contains("listen 0.0.0.0:18443;"), "TCP 代理应仍在配置里：\n{conf}");
+    assert!(
+        conf.contains("listen 0.0.0.0:18443;"),
+        "TCP 代理应仍在配置里：\n{conf}"
+    );
     assert_eq!(
         settings::get_value(&fx.pool, settings::KEY_NGINX_VERSION)
             .await
@@ -383,17 +449,36 @@ async fn switching_versions_restarts_with_builtin_stream_and_rolls_back_on_failu
     );
 
     // 正在使用的版本不可删除
-    let (status, body) = fx.send("DELETE", "/api/nginx/versions/1.30.9", true, None).await;
+    let (status, body) = fx
+        .send("DELETE", "/api/nginx/versions/1.30.9", true, None)
+        .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"]["message"].as_str().unwrap_or_default().contains("正在使用中"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("正在使用中"),
+        "{body}"
+    );
 
     // 安装一个无法通过 `-t` 的 1.30.8（模拟不可用版本）：切换失败并回滚
     install_managed(&fx.data_dir, "1.30.8", "--with-stream", true);
     let (status, body) = fx
-        .send("PUT", "/api/nginx/version", true, Some(json!({ "version": "1.30.8" })))
+        .send(
+            "PUT",
+            "/api/nginx/version",
+            true,
+            Some(json!({ "version": "1.30.8" })),
+        )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert!(body["error"]["message"].as_str().unwrap_or_default().contains("回滚"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("回滚"),
+        "{body}"
+    );
     assert_eq!(
         settings::get_value(&fx.pool, settings::KEY_NGINX_VERSION)
             .await
@@ -408,7 +493,12 @@ async fn switching_versions_restarts_with_builtin_stream_and_rolls_back_on_failu
 
     // 切回系统 nginx（空版本）
     let (status, view) = fx
-        .send("PUT", "/api/nginx/version", true, Some(json!({ "version": "" })))
+        .send(
+            "PUT",
+            "/api/nginx/version",
+            true,
+            Some(json!({ "version": "" })),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_eq!(view["active"], "");
@@ -416,10 +506,15 @@ async fn switching_versions_restarts_with_builtin_stream_and_rolls_back_on_failu
     assert_eq!(st["running"], true, "{st}");
     assert_eq!(st["version"], "1.28.3", "应回到系统 nginx：{st}");
     let conf = fx.config_text();
-    assert!(conf.contains("load_module"), "系统 nginx 应重新输出 load_module：\n{conf}");
+    assert!(
+        conf.contains("load_module"),
+        "系统 nginx 应重新输出 load_module：\n{conf}"
+    );
 
     // 切回后 1.30.9 可以删除，未在使用的 1.30.8 也可以删除
-    let (status, view) = fx.send("DELETE", "/api/nginx/versions/1.30.9", true, None).await;
+    let (status, view) = fx
+        .send("DELETE", "/api/nginx/versions/1.30.9", true, None)
+        .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert!(
         !view["versions"]
@@ -428,7 +523,9 @@ async fn switching_versions_restarts_with_builtin_stream_and_rolls_back_on_failu
             .iter()
             .any(|entry| entry["version"] == "1.30.9")
     );
-    let (status, view) = fx.send("DELETE", "/api/nginx/versions/1.30.8", true, None).await;
+    let (status, view) = fx
+        .send("DELETE", "/api/nginx/versions/1.30.8", true, None)
+        .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert!(view["versions"].as_array().unwrap().is_empty());
 }
@@ -438,7 +535,12 @@ async fn version_switching_without_enabled_nginx_does_not_start_process() {
     let fx = Fixture::new().await;
     install_managed(&fx.data_dir, "1.30.9", "--with-stream", false);
     let (status, view) = fx
-        .send("PUT", "/api/nginx/version", true, Some(json!({ "version": "1.30.9" })))
+        .send(
+            "PUT",
+            "/api/nginx/version",
+            true,
+            Some(json!({ "version": "1.30.9" })),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_eq!(view["active"], "1.30.9");
@@ -446,11 +548,22 @@ async fn version_switching_without_enabled_nginx_does_not_start_process() {
     assert_eq!(st["running"], false, "{st}");
     assert_eq!(st["enabled"], false, "{st}");
     assert_eq!(st["version"], "1.30.9", "{st}");
-    assert!(st["bin"].as_str().unwrap().ends_with("nginx/versions/1.30.9/nginx"), "{st}");
+    assert!(
+        st["bin"]
+            .as_str()
+            .unwrap()
+            .ends_with("nginx/versions/1.30.9/nginx"),
+        "{st}"
+    );
 
     // 重复保存相同版本不应报错
     let (status, view) = fx
-        .send("PUT", "/api/nginx/version", true, Some(json!({ "version": "1.30.9" })))
+        .send(
+            "PUT",
+            "/api/nginx/version",
+            true,
+            Some(json!({ "version": "1.30.9" })),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{view}");
     assert_eq!(view["active"], "1.30.9");
@@ -461,7 +574,12 @@ async fn download_endpoint_rejects_invalid_versions_without_network() {
     let fx = Fixture::new().await;
     for bad in ["", "latest", "../1.30.9", "1.30"] {
         let (status, _) = fx
-            .send("POST", "/api/nginx/versions/download", true, Some(json!({ "version": bad })))
+            .send(
+                "POST",
+                "/api/nginx/versions/download",
+                true,
+                Some(json!({ "version": bad })),
+            )
             .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "应拒绝 {bad:?}");
     }

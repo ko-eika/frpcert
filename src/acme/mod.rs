@@ -6,8 +6,8 @@
 
 pub mod alidns;
 pub mod certfile;
-pub mod dnspod;
 pub mod dns01;
+pub mod dnspod;
 pub mod instant;
 
 use std::path::PathBuf;
@@ -182,7 +182,9 @@ pub fn normalize_domain(input: &str, allow_wildcard: bool) -> Result<String, Cer
             && label.len() <= 63
             && !label.starts_with('-')
             && !label.ends_with('-')
-            && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+            && label
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-');
         if !valid {
             return Err(CertError::InvalidDomain(format!(
                 "包含非法字符或标签不合法：{input}"

@@ -95,9 +95,14 @@ impl Fixture {
         settings.frps_server_port = 7000;
         settings.frps_auth_token = token.into();
         settings.save(&pool).await.unwrap();
-        let domain =
-            ValidatedDomain::new("app.example.com", "*.example.com", "127.0.0.1:8080", "", true)
-                .unwrap();
+        let domain = ValidatedDomain::new(
+            "app.example.com",
+            "*.example.com",
+            "127.0.0.1:8080",
+            "",
+            true,
+        )
+        .unwrap();
         domains::insert(&pool, &domain).await.unwrap();
         if with_cert {
             write_cert(&data_dir, "app.example.com");
@@ -164,9 +169,17 @@ async fn apply_writes_config_starts_frpc_and_creates_backup() {
     assert!(fx.manager.status().running);
 
     // 配置与备份都含 frps token，权限必须是 0600
-    let mode = std::fs::metadata(fx.config_path()).unwrap().permissions().mode() & 0o777;
+    let mode = std::fs::metadata(fx.config_path())
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
     assert_eq!(mode, 0o600, "frpc.toml 含 token，应为 0600");
-    let bak_mode = std::fs::metadata(fx.backup_path()).unwrap().permissions().mode() & 0o777;
+    let bak_mode = std::fs::metadata(fx.backup_path())
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
     assert_eq!(bak_mode, 0o600, "frpc.toml.bak 含 token，应为 0600");
 
     fx.manager.shutdown().await;
@@ -268,7 +281,11 @@ async fn crash_on_start_rolls_back_to_previous_config() {
     assert!(last.message.contains("已回滚"), "{}", last.message);
     // stderr 的报错信息被带进错误消息，且其中的 token 被脱敏
     assert!(last.message.contains("crash on start"), "{}", last.message);
-    assert!(!last.message.contains("x-TRIGGER_CRASH"), "token 泄露: {}", last.message);
+    assert!(
+        !last.message.contains("x-TRIGGER_CRASH"),
+        "token 泄露: {}",
+        last.message
+    );
     assert!(last.message.contains("<redacted>"), "{}", last.message);
 
     // 事件里有 error 级别的回滚记录
@@ -277,9 +294,11 @@ async fn crash_on_start_rolls_back_to_previous_config() {
             .fetch_all(&fx.pool)
             .await
             .unwrap();
-    assert!(events
-        .iter()
-        .any(|(_, message)| message.contains("已回滚到上一份配置")));
+    assert!(
+        events
+            .iter()
+            .any(|(_, message)| message.contains("已回滚到上一份配置"))
+    );
 
     fx.manager.shutdown().await;
 }
@@ -412,7 +431,11 @@ async fn switching_managed_version_uses_that_binary_and_missing_version_does_not
     let status = fx.manager.status();
     assert_eq!(status.selected_version, "0.61.2");
     assert_eq!(status.version.as_deref(), Some("0.61.2"));
-    assert!(status.bin.ends_with("frpc/versions/0.61.2/frpc"), "{}", status.bin);
+    assert!(
+        status.bin.ends_with("frpc/versions/0.61.2/frpc"),
+        "{}",
+        status.bin
+    );
     assert_ne!(status.bin, default_bin);
     assert!(status.running);
     assert_ne!(status.pid, Some(pid_default));
@@ -430,7 +453,11 @@ async fn switching_managed_version_uses_that_binary_and_missing_version_does_not
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let restored = restored.expect("重启后应恢复选中的托管版本");
-    assert!(restored.bin.ends_with("frpc/versions/0.61.2/frpc"), "{}", restored.bin);
+    assert!(
+        restored.bin.ends_with("frpc/versions/0.61.2/frpc"),
+        "{}",
+        restored.bin
+    );
     let result = manager2.apply().await.unwrap();
     assert!(result.ok, "{}", result.message);
     assert!(manager2.status().running);
@@ -456,7 +483,11 @@ async fn skipped_domains_are_reported_when_certs_missing() {
     let result = fx.manager.apply().await.unwrap();
     assert!(result.ok);
     assert!(result.message.contains("0 个代理"), "{}", result.message);
-    assert!(result.message.contains("app.example.com"), "{}", result.message);
+    assert!(
+        result.message.contains("app.example.com"),
+        "{}",
+        result.message
+    );
     let toml = std::fs::read_to_string(fx.config_path()).unwrap();
     assert!(!toml.contains("[[proxies]]"));
     fx.manager.shutdown().await;
@@ -466,13 +497,19 @@ async fn skipped_domains_are_reported_when_certs_missing() {
 async fn config_view_returns_redacted_preview_and_file() {
     let fx = Fixture::new(true).await;
     // 还没有 frpc.toml：返回按设置+域名渲染的预览
-    let view = frpcert::frpc::config_view(&fx.config, &fx.pool).await.unwrap();
+    let view = frpcert::frpc::config_view(&fx.config, &fx.pool)
+        .await
+        .unwrap();
     assert!(!view.exists);
     assert_eq!(view.source, "preview");
     assert!(view.content.contains("serverAddr = \"frps.example.com\""));
     assert!(view.content.contains("name = \"web-1\""));
     assert!(view.token_redacted);
-    assert!(view.content.contains("auth.token = \"<redacted>\""), "{}", view.content);
+    assert!(
+        view.content.contains("auth.token = \"<redacted>\""),
+        "{}",
+        view.content
+    );
     assert!(!view.content.contains("good-token"), "预览不能泄露 token");
     assert!(view.modified_at.is_none());
     assert!(!view.backup_exists);
@@ -480,7 +517,9 @@ async fn config_view_returns_redacted_preview_and_file() {
     // apply 两次：文件与备份都存在
     assert!(fx.manager.apply().await.unwrap().ok);
     assert!(fx.manager.apply().await.unwrap().ok);
-    let view = frpcert::frpc::config_view(&fx.config, &fx.pool).await.unwrap();
+    let view = frpcert::frpc::config_view(&fx.config, &fx.pool)
+        .await
+        .unwrap();
     assert!(view.exists);
     assert_eq!(view.source, "file");
     assert!(view.path.ends_with("frpc.toml"));
@@ -492,7 +531,9 @@ async fn config_view_returns_redacted_preview_and_file() {
 
     // 即使设置里的 token 已改（磁盘文件仍是旧 token），配置文件内容也不回显任何 token
     fx.set_token("other-token-value").await;
-    let view = frpcert::frpc::config_view(&fx.config, &fx.pool).await.unwrap();
+    let view = frpcert::frpc::config_view(&fx.config, &fx.pool)
+        .await
+        .unwrap();
     assert!(!view.content.contains("good-token"), "{}", view.content);
     assert!(!view.content.contains("other-token-value"));
     assert!(view.content.contains("auth.token = \"<redacted>\""));
@@ -537,7 +578,11 @@ async fn proxy_changes_are_hot_reloaded_without_restarting_process() {
     assert!(result.ok, "{}", result.message);
     assert!(result.message.contains("热重载"), "{}", result.message);
     assert!(result.message.contains("2 个代理"), "{}", result.message);
-    assert_eq!(fx.manager.status().pid, Some(pid), "热重载不应重启 frpc 进程");
+    assert_eq!(
+        fx.manager.status().pid,
+        Some(pid),
+        "热重载不应重启 frpc 进程"
+    );
     let toml = std::fs::read_to_string(fx.config_path()).unwrap();
     assert!(toml.contains("name = \"web-2\""), "{toml}");
     // 最近应用结果与事件里也不泄露密码 / token

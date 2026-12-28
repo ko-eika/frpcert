@@ -64,8 +64,7 @@ impl Config {
             get(key).unwrap_or_else(|| default.to_string())
         };
 
-        let admin_password =
-            get("ADMIN_PASSWORD").ok_or(ConfigError::Missing("ADMIN_PASSWORD"))?;
+        let admin_password = get("ADMIN_PASSWORD").ok_or(ConfigError::Missing("ADMIN_PASSWORD"))?;
         crate::auth::parse_admin_password(&admin_password).map_err(|reason| {
             ConfigError::Invalid {
                 name: "ADMIN_PASSWORD",
@@ -82,11 +81,13 @@ impl Config {
         }
 
         Ok(Self {
-            listen_addr: string("LISTEN_ADDR", "0.0.0.0:8090"),
+            listen_addr: string("LISTEN_ADDR", "0.0.0.0:8100"),
             base_path: match get("BASE_PATH") {
                 None => DEFAULT_BASE_PATH.to_string(),
-                Some(raw) => normalize_base_path(&raw)
-                    .map_err(|reason| ConfigError::Invalid { name: "BASE_PATH", reason })?,
+                Some(raw) => normalize_base_path(&raw).map_err(|reason| ConfigError::Invalid {
+                    name: "BASE_PATH",
+                    reason,
+                })?,
             },
             data_dir: PathBuf::from(string("DATA_DIR", "/data")),
             admin_user: string("ADMIN_USER", "admin"),
@@ -132,9 +133,7 @@ pub fn normalize_base_path(raw: &str) -> Result<String, String> {
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '~'))
         {
-            return Err(format!(
-                "只能包含字母、数字与 - _ . ~（收到 {segment:?}）"
-            ));
+            return Err(format!("只能包含字母、数字与 - _ . ~（收到 {segment:?}）"));
         }
     }
     if value == "/api" || value.starts_with("/api/") {
@@ -161,7 +160,7 @@ mod tests {
     #[test]
     fn applies_defaults() {
         let config = config_from(&[("ADMIN_PASSWORD", "pw"), ("SESSION_SECRET", SECRET)]).unwrap();
-        assert_eq!(config.listen_addr, "0.0.0.0:8090");
+        assert_eq!(config.listen_addr, "0.0.0.0:8100");
         assert_eq!(config.base_path, "/frpcert");
         assert_eq!(config.data_dir, PathBuf::from("/data"));
         assert_eq!(config.admin_user, "admin");
@@ -202,21 +201,31 @@ mod tests {
 
     #[test]
     fn validates_values() {
-        let err = config_from(&[("ADMIN_PASSWORD", "pw"), ("SESSION_SECRET", "short")]).unwrap_err();
-        assert!(matches!(err, ConfigError::Invalid { name: "SESSION_SECRET", .. }));
+        let err =
+            config_from(&[("ADMIN_PASSWORD", "pw"), ("SESSION_SECRET", "short")]).unwrap_err();
+        assert!(matches!(
+            err,
+            ConfigError::Invalid {
+                name: "SESSION_SECRET",
+                ..
+            }
+        ));
 
         for bad in [
             "{argon2}not-a-hash",
             "{bcrypt}$2a$10$xxxx",
             "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0c2FsdA$aGFzaGhhc2hoYXNoaGFzaA",
         ] {
-            let err = config_from(&[
-                ("ADMIN_PASSWORD", bad),
-                ("SESSION_SECRET", SECRET),
-            ])
-            .unwrap_err();
+            let err =
+                config_from(&[("ADMIN_PASSWORD", bad), ("SESSION_SECRET", SECRET)]).unwrap_err();
             assert!(
-                matches!(err, ConfigError::Invalid { name: "ADMIN_PASSWORD", .. }),
+                matches!(
+                    err,
+                    ConfigError::Invalid {
+                        name: "ADMIN_PASSWORD",
+                        ..
+                    }
+                ),
                 "case {bad:?} got {err:?}"
             );
         }
@@ -233,12 +242,17 @@ mod tests {
         assert_eq!(normalize_base_path(" /a/b/ ").unwrap(), "/a/b");
         assert_eq!(normalize_base_path("/panel_1.2~x").unwrap(), "/panel_1.2~x");
         for bad in [
-            "/a//b", "/a/../b", "/../x", "/a b", "/api", "/api/x", "/frp?cert", "/a\\b", "/a#b",
+            "/a//b",
+            "/a/../b",
+            "/../x",
+            "/a b",
+            "/api",
+            "/api/x",
+            "/frp?cert",
+            "/a\\b",
+            "/a#b",
         ] {
-            assert!(
-                normalize_base_path(bad).is_err(),
-                "{bad:?} 应当被拒绝"
-            );
+            assert!(normalize_base_path(bad).is_err(), "{bad:?} 应当被拒绝");
         }
     }
 
@@ -270,7 +284,13 @@ mod tests {
             ("BASE_PATH", "/api"),
         ])
         .unwrap_err();
-        assert!(matches!(err, ConfigError::Invalid { name: "BASE_PATH", .. }));
+        assert!(matches!(
+            err,
+            ConfigError::Invalid {
+                name: "BASE_PATH",
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -285,14 +305,20 @@ mod tests {
         .unwrap();
         let text = format!("{config:?}");
         for secret in [SECRET, "$argon2id$"] {
-            assert!(!text.contains(secret), "Debug 输出不应包含 {secret:?}: {text}");
+            assert!(
+                !text.contains(secret),
+                "Debug 输出不应包含 {secret:?}: {text}"
+            );
         }
         assert!(text.contains("<redacted>"));
         assert!(text.contains("admin"));
 
         // 开发用的明文密码同样不能出现在 Debug 里。
-        let plain = config_from(&[("ADMIN_PASSWORD", "plain-secret-pw"), ("SESSION_SECRET", SECRET)])
-            .unwrap();
+        let plain = config_from(&[
+            ("ADMIN_PASSWORD", "plain-secret-pw"),
+            ("SESSION_SECRET", SECRET),
+        ])
+        .unwrap();
         let text = format!("{plain:?}");
         assert!(!text.contains("plain-secret-pw"), "{text}");
     }
@@ -306,7 +332,7 @@ mod tests {
             ("BASE_PATH", ""),
         ])
         .unwrap();
-        assert_eq!(config.listen_addr, "0.0.0.0:8090");
+        assert_eq!(config.listen_addr, "0.0.0.0:8100");
         assert_eq!(config.base_path, "/frpcert");
     }
 }

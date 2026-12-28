@@ -151,12 +151,7 @@ pub async fn update_config(
         } else {
             "（未应用，等待「保存并应用」）"
         };
-        let counts = format!(
-            "+{} ~{} -{}",
-            plan.added(),
-            plan.updated(),
-            plan.removed()
-        );
+        let counts = format!("+{} ~{} -{}", plan.added(), plan.updated(), plan.removed());
         let message = if changed.is_empty() {
             format!("从 frpc.toml 同步自定义代理{suffix}：{counts}")
         } else if proxies_changed {
@@ -165,7 +160,10 @@ pub async fn update_config(
                 changed.join(", ")
             )
         } else {
-            format!("从 frpc.toml 解析并更新设置{suffix}：{}", changed.join(", "))
+            format!(
+                "从 frpc.toml 解析并更新设置{suffix}：{}",
+                changed.join(", ")
+            )
         };
         db::log_event(&state.db, None, "info", &message).await;
     }
@@ -260,7 +258,8 @@ pub async fn create_proxy(
     let Json(payload) = payload.map_err(|rejection| {
         ApiError::BadRequest(format!("请求体不合法：{}", rejection.body_text()))
     })?;
-    let parsed = custom_proxies::parse_proxy_block(&payload.content).map_err(ApiError::BadRequest)?;
+    let parsed =
+        custom_proxies::parse_proxy_block(&payload.content).map_err(ApiError::BadRequest)?;
     let rows = custom_proxies::list(&state.db).await?;
     if rows.iter().any(|row| row.name == parsed.name) {
         return Err(ApiError::Conflict(format!(
@@ -321,7 +320,9 @@ pub async fn update_proxy(
     })?;
     let new_enabled = payload.enabled.unwrap_or(existing.enabled != 0);
     let parsed = match &payload.content {
-        Some(content) => custom_proxies::parse_proxy_block(content).map_err(ApiError::BadRequest)?,
+        Some(content) => {
+            custom_proxies::parse_proxy_block(content).map_err(ApiError::BadRequest)?
+        }
         None => existing_parsed.clone(),
     };
     let content_changed = match &payload.content {
@@ -432,7 +433,9 @@ pub async fn available_versions(
 ) -> Result<Json<AvailableVersions>, ApiError> {
     let settings = Settings::load(&state.db, &state.config).await?;
     let apis = effective_releases_apis(&state.config, &settings);
-    Ok(Json(frpc_versions::available_versions_view_sources(&apis).await))
+    Ok(Json(
+        frpc_versions::available_versions_view_sources(&apis).await,
+    ))
 }
 
 async fn load_versions(state: &AppState) -> Result<VersionsView, ApiError> {
@@ -463,8 +466,8 @@ pub async fn download(
     let Json(payload) = payload.map_err(|rejection| {
         ApiError::BadRequest(format!("请求体不合法：{}", rejection.body_text()))
     })?;
-    let version = frpc_versions::normalize_version(&payload.version)
-        .map_err(ApiError::BadRequest)?;
+    let version =
+        frpc_versions::normalize_version(&payload.version).map_err(ApiError::BadRequest)?;
     let settings = Settings::load(&state.db, &state.config).await?;
     frpc_versions::download_and_install_from_sources(
         &state.config.data_dir,

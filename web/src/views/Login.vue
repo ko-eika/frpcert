@@ -94,8 +94,8 @@ async function submit() {
   justify-content: center;
   padding: 24px;
   background:
-    radial-gradient(900px 480px at 50% -10%, rgba(24, 160, 88, 0.14) 0%, transparent 70%),
-    #f4f6f9;
+    radial-gradient(900px 480px at 50% -10%, color-mix(in srgb, var(--fc-primary) 14%, transparent) 0%, transparent 70%),
+    var(--fc-bg);
 }
 
 .login-box {
@@ -117,15 +117,15 @@ async function submit() {
   align-items: center;
   justify-content: center;
   border-radius: 14px;
-  background: linear-gradient(135deg, #22b573 0%, #16834b 100%);
-  box-shadow: 0 8px 20px rgba(24, 160, 88, 0.28);
+  background: linear-gradient(135deg, var(--fc-primary-hover) 0%, var(--fc-primary-deep) 100%);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--fc-primary) 28%, transparent);
 }
 
 .brand-svg {
   width: 27px;
   height: 27px;
   fill: none;
-  stroke: #fff;
+  stroke: var(--fc-surface);
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -136,23 +136,23 @@ async function submit() {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: 0.4px;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .brand-tag {
   margin-top: 4px;
   font-size: 13px;
-  color: #86909c;
+  color: var(--fc-text-tertiary);
 }
 
 .login-card {
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 12px 32px var(--fc-shadow);
 }
 
 .login-foot {
   margin-top: 18px;
   text-align: center;
   font-size: 12px;
-  color: #a0a8b3;
+  color: var(--fc-text-placeholder);
 }
 </style>

@@ -28,6 +28,7 @@ frpcert/
 ├── web/                           # 前端（src/{api,stores,router,layouts,components,views}）
 ├── docs/                          # PLAN / PROGRESS / DEPLOY / STANDARDS / PITFALLS / archive
 ├── Dockerfile · deploy.sh · .dockerignore · .env.example
+├── image/Dockerfile               # 轻量运行镜像（ubuntu:latest + 预编译二进制，evo 发布用；二进制不入库）
 ├── AGENTS.md · CONTRIBUTING.md · README.md
 ```
 
@@ -37,14 +38,15 @@ frpcert/
 
 ```bash
 cd web && npm ci && npm run build && cd ..   # 必须先构建前端（rust-embed 嵌入 web/dist）
-cargo test --all-targets --locked            # 当前 238 个测试
-cargo clippy --all-targets                   # 保持 0 告警
+cargo test --all-targets --locked            # 当前 239 个测试
+cargo clippy --all-targets --locked -- -D warnings   # 保持 0 告警
+cargo fmt --all -- --check                   # 格式检查（已全量格式化）
 cd web && npm run typecheck                  # vue-tsc（npm run build 已包含）
 ```
 
 - 前端改完只需 `cd web && npm run build`（debug 二进制运行时从磁盘读 `web/dist`）；Rust 改完 `cargo build --bin frpcert`。
 - 基线：Rust edition 2024 / 1.96+、Node 24+；无 Docker（本机 macOS arm64），frpc / nginx 行为测试用假脚本；`.cargo/config.toml` 用 rsproxy，npm 可用 `--registry=https://registry.npmmirror.com`。
-- `cargo fmt --check` 尚未全绿（待治理），新增代码保持 rustfmt 风格。
+- `cargo fmt --check` 与 `cargo clippy -D warnings` 均为 CI 门禁，提交前须保持全绿。
 
 ## 硬性规则
 
@@ -63,7 +65,7 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 13. **路由安全**：新增 `/api/*` 路由必须走 `Authed` 提取器（登录 + 非 GET 的 `X-CSRF-Token`）；不新增绕过校验的处理器；不把管理面板默认通过 frpc 暴露公网。
 14. **测试与验证闭环**：完成前实际运行构建 / 测试 / clippy 并给出真实结果；无真实环境验证的路径标「未验证」。mock / 假脚本测试不得访问真实云网络或真实 GitHub。
 15. **文档节奏**：里程碑或实质改动后更新 `docs/PROGRESS.md`（状态、证据、偏差、未验证项），计划变化改 `docs/PLAN.md`，新坑补 `docs/PITFALLS.md`。不把进度流水写进 README。
-16. **Git 统一分支模型**（详见 `CONTRIBUTING.md`）：日常提交与预发布标签（`vX.Y.Z-alpha.N` / `-beta.N`）只在 `preview`，格式 `<type>(<scope>): <subject>`；`master` 只在里程碑转正时接收**一条**发布提交（`git cherry-pick --no-commit <上一正式标签>..preview` 或 `git merge --squash preview`，格式 `feat(vX.Y.Z): <摘要>`）并打附注标签 `vX.Y.Z`；`master` 禁止 alpha / beta / rc 提交或标签、禁止零碎提交与 merge commit；转正后 `preview` 同步 `master`。不 push、不改写历史、不改 remote。
+16. **Git 统一分支模型**（详见 `CONTRIBUTING.md`）：日常提交与预发布标签（`vX.Y.Z-alpha.N` / `-beta.N`）只在 `preview`，格式 `<type>(<scope>): <subject>`（标题以动词开头：`feat` 写「新增 …」、`fix` 写「修复 …」，正文分条列新增功能 / 修复问题，详见 `CONTRIBUTING.md` §2）；`master` 只在里程碑转正时接收**一条**发布提交（`git cherry-pick --no-commit <上一正式标签>..preview` 或 `git merge --squash preview`，格式：MINOR / MAJOR 里程碑用 `feat(vX.Y.Z): 新增 <本版本主要新增能力>`，仅修复的 PATCH 里程碑用 `fix(vX.Y.Z): 修复 <本版本主要修复问题>`）并打附注标签 `vX.Y.Z`；`master` 禁止 alpha / beta / rc 提交或标签、禁止零碎提交与 merge commit；转正后 `preview` 同步 `master`。版本级别（不兼容 → MAJOR；向后兼容新功能 → MINOR；仅修复 → PATCH）见 `CONTRIBUTING.md` §0；当前正式基线 `v0.2.0`（`master` 2 条发布提交：`v0.1.0` `d9e44f2`、`v0.2.0` 发布提交，均带附注标签；`preview` 已同步 `v0.2.0`）。不 push、不改写已发布历史、不改 remote。
 17. **不默认暴露公网**；仓库本地提交即可，未经用户明确要求不 push。
 
 ## 文件导览

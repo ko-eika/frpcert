@@ -215,8 +215,8 @@ fn parse_proxy_table(
     candidate_block: &str,
     allow_managed: bool,
 ) -> Result<ParsedProxyBlock, String> {
-    let raw_name = string_field(table, "name", "name")?
-        .ok_or_else(|| "缺少代理名称 name".to_string())?;
+    let raw_name =
+        string_field(table, "name", "name")?.ok_or_else(|| "缺少代理名称 name".to_string())?;
     let name = if allow_managed && is_managed_name(raw_name.trim()) {
         raw_name.trim().to_string()
     } else {
@@ -282,7 +282,9 @@ fn parse_proxy_table(
             }
         }
         "tcp" | "udp" if remote_port.is_none() => {
-            return Err(format!("类型 {proxy_type} 需要 remotePort（frps 上的对外端口）"));
+            return Err(format!(
+                "类型 {proxy_type} 需要 remotePort（frps 上的对外端口）"
+            ));
         }
         _ => {}
     }
@@ -387,12 +389,11 @@ pub fn parse_proxy_block(content: &str) -> Result<ParsedProxyBlock, String> {
 
     // 没写 [[proxies]] 头：当成代理字段体，补头后再解析。
     let candidate = format!("[[proxies]]\n{raw}");
-    let doc: Table = toml::from_str(&candidate)
-        .map_err(|err| format!("TOML 语法错误：{err}（可写完整 [[proxies]] 块，或只写代理字段）"))?;
+    let doc: Table = toml::from_str(&candidate).map_err(|err| {
+        format!("TOML 语法错误：{err}（可写完整 [[proxies]] 块，或只写代理字段）")
+    })?;
     if doc.len() != 1 || !doc.contains_key("proxies") {
-        return Err(
-            "自定义代理只能包含一个 [[proxies]] 块，不能包含 serverAddr 等全局配置".into(),
-        );
+        return Err("自定义代理只能包含一个 [[proxies]] 块，不能包含 serverAddr 等全局配置".into());
     }
     let Some(array) = doc.get("proxies").and_then(Value::as_array) else {
         return Err("proxies 应为 [[proxies]] 数组".into());
@@ -564,7 +565,11 @@ pub fn check_conflicts(
         if matches!(block.proxy_type.as_str(), "tcp" | "udp" | "tcpmux")
             && let Some(port) = block.remote_port
         {
-            let proto = if block.proxy_type == "udp" { "udp" } else { "tcp" };
+            let proto = if block.proxy_type == "udp" {
+                "udp"
+            } else {
+                "tcp"
+            };
             if let Some(other) = ports.insert((proto, port), block.name.as_str()) {
                 return Err(format!(
                     "remotePort 冲突：{proto}/{port} 同时被自定义代理「{other}」和「{}」使用",
@@ -715,10 +720,7 @@ impl SyncPlan {
 /// 计算同步计划：
 /// - 配置里的块：新名称 → 新增（启用）；已有名称 → 内容有变化才更新（保持原来的启用状态）；
 /// - 未出现在配置里的**启用中**自定义代理 → 删除；停用的保留不动。
-pub fn plan_sync(
-    rows: &[CustomProxy],
-    blocks: &[ParsedProxyBlock],
-) -> Result<SyncPlan, String> {
+pub fn plan_sync(rows: &[CustomProxy], blocks: &[ParsedProxyBlock]) -> Result<SyncPlan, String> {
     let mut seen: HashSet<&str> = HashSet::new();
     for block in blocks {
         if !seen.insert(block.name.as_str()) {
@@ -728,10 +730,7 @@ pub fn plan_sync(
     let mut existing_parsed: HashMap<i64, Option<ParsedProxyBlock>> = HashMap::new();
     let mut by_name: HashMap<&str, &CustomProxy> = HashMap::new();
     for row in rows {
-        existing_parsed.insert(
-            row.id,
-            parse_proxy_block(&row.content).ok(),
-        );
+        existing_parsed.insert(row.id, parse_proxy_block(&row.content).ok());
         by_name.insert(row.name.as_str(), row);
     }
 
@@ -760,8 +759,11 @@ pub fn plan_sync(
     }
 
     let deleted: HashSet<i64> = plan.deletes.iter().copied().collect();
-    let updated: HashMap<i64, &ParsedProxyBlock> =
-        plan.updates.iter().map(|(id, block)| (*id, block)).collect();
+    let updated: HashMap<i64, &ParsedProxyBlock> = plan
+        .updates
+        .iter()
+        .map(|(id, block)| (*id, block))
+        .collect();
     for row in rows {
         if row.enabled == 0 || deleted.contains(&row.id) {
             continue;
@@ -798,15 +800,13 @@ pub async fn apply_sync_plan(pool: &SqlitePool, plan: &SyncPlan) -> Result<(), s
         .await?;
     }
     for (id, block) in &plan.updates {
-        sqlx::query(
-            "UPDATE custom_proxies SET name = ?, content = ?, updated_at = ? WHERE id = ?",
-        )
-        .bind(&block.name)
-        .bind(&block.block)
-        .bind(&now)
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
+        sqlx::query("UPDATE custom_proxies SET name = ?, content = ?, updated_at = ? WHERE id = ?")
+            .bind(&block.name)
+            .bind(&block.block)
+            .bind(&now)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
     }
     for id in &plan.deletes {
         sqlx::query("DELETE FROM custom_proxies WHERE id = ?")
@@ -898,7 +898,11 @@ localPort = 22
         assert_eq!(parsed.remote_port, Some(25565));
         assert_eq!(parsed.local_target, "127.0.0.1:25565");
         assert_eq!(parsed.summary, ":25565 → 127.0.0.1:25565");
-        assert!(parsed.block.starts_with("## 我的世界\n[[proxies]]"), "{}", parsed.block);
+        assert!(
+            parsed.block.starts_with("## 我的世界\n[[proxies]]"),
+            "{}",
+            parsed.block
+        );
         // 规范化后的块可以再次解析出同样的表
         assert!(block_matches(&parsed.block, &parsed.value));
     }
@@ -912,15 +916,28 @@ localPort = 22
         assert_eq!(parsed.local_target, "127.0.0.1:80");
         assert_eq!(parsed.summary, "www.koeika.cn → 127.0.0.1:80");
         // requestHeaders.set.x-from-where 作为嵌套表写入并保留
-        let plugin = parsed.value.get("plugin").and_then(Value::as_table).unwrap();
+        let plugin = parsed
+            .value
+            .get("plugin")
+            .and_then(Value::as_table)
+            .unwrap();
         let headers = plugin
             .get("requestHeaders")
             .and_then(Value::as_table)
             .and_then(|t| t.get("set"))
             .and_then(Value::as_table)
             .unwrap();
-        assert_eq!(headers.get("x-from-where").and_then(Value::as_str), Some("frp"));
-        assert!(parsed.block.contains("requestHeaders.set.x-from-where = \"frp\""), "{}", parsed.block);
+        assert_eq!(
+            headers.get("x-from-where").and_then(Value::as_str),
+            Some("frp")
+        );
+        assert!(
+            parsed
+                .block
+                .contains("requestHeaders.set.x-from-where = \"frp\""),
+            "{}",
+            parsed.block
+        );
     }
 
     #[test]
@@ -931,7 +948,11 @@ localPort = 22
 
         let body = "name = \"web\"\ntype = \"udp\"\nlocalIP = \"127.0.0.1\"\nlocalPort = 5353\nremotePort = 5353\n";
         let parsed = parse_proxy_block(body).unwrap();
-        assert!(parsed.block.starts_with("[[proxies]]\n"), "{}", parsed.block);
+        assert!(
+            parsed.block.starts_with("[[proxies]]\n"),
+            "{}",
+            parsed.block
+        );
         assert_eq!(parsed.proxy_type, "udp");
         assert_eq!(parsed.remote_port, Some(5353));
     }
@@ -958,18 +979,51 @@ localPort = 22
             ),
             ("[[proxies]]\ntype = \"tcp\"\n", "缺少代理名称"),
             ("[[proxies]]\nname = \"web-3\"\ntype = \"tcp\"\n", "保留名"),
-            ("[[proxies]]\nname = \"bad name\"\ntype = \"tcp\"\n", "代理名称只能"),
+            (
+                "[[proxies]]\nname = \"bad name\"\ntype = \"tcp\"\n",
+                "代理名称只能",
+            ),
             ("[[proxies]]\nname = \"x\"\n", "缺少代理类型"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"ftp\"\n", "不支持的代理类型"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"tcp\"\nlocalPort = 22\n", "需要 remotePort"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"tcp\"\nremotePort = 70000\n", "remotePort 应在"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"udp\"\nremotePort = 7000\n", "缺少后端地址"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"https\"\nlocalAddr = \"127.0.0.1:80\"\n", "需要 customDomains"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"tcpmux\"\ncustomDomains = [\"a.example.com\"]\nlocalPort = 22\nremotePort = 7000\n", "需要 multiplexer"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"tcpmux\"\nmultiplexer = \"other\"\ncustomDomains = [\"a.example.com\"]\nlocalPort = 22\nremotePort = 7000\n", "仅 httpconnect"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"https\"\ncustomDomains = [\"a.example.com\"]\nlocalPort = 80\n[proxies.plugin]\ntype = \"https2http\"\nlocalAddr = \"127.0.0.1:80\"\n", "crtPath"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"https\"\ncustomDomains = 1\nlocalPort = 80\n", "customDomains 应为字符串数组"),
-            ("[[proxies]]\nname = \"x\"\ntype = \"tcp\"\nremotePort = 7000\n", "缺少后端地址"),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"ftp\"\n",
+                "不支持的代理类型",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"tcp\"\nlocalPort = 22\n",
+                "需要 remotePort",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"tcp\"\nremotePort = 70000\n",
+                "remotePort 应在",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"udp\"\nremotePort = 7000\n",
+                "缺少后端地址",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"https\"\nlocalAddr = \"127.0.0.1:80\"\n",
+                "需要 customDomains",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"tcpmux\"\ncustomDomains = [\"a.example.com\"]\nlocalPort = 22\nremotePort = 7000\n",
+                "需要 multiplexer",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"tcpmux\"\nmultiplexer = \"other\"\ncustomDomains = [\"a.example.com\"]\nlocalPort = 22\nremotePort = 7000\n",
+                "仅 httpconnect",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"https\"\ncustomDomains = [\"a.example.com\"]\nlocalPort = 80\n[proxies.plugin]\ntype = \"https2http\"\nlocalAddr = \"127.0.0.1:80\"\n",
+                "crtPath",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"https\"\ncustomDomains = 1\nlocalPort = 80\n",
+                "customDomains 应为字符串数组",
+            ),
+            (
+                "[[proxies]]\nname = \"x\"\ntype = \"tcp\"\nremotePort = 7000\n",
+                "缺少后端地址",
+            ),
         ];
         for (content, expected) in cases {
             let err = match parse_proxy_block(content) {
@@ -978,7 +1032,10 @@ localPort = 22
             };
             assert!(err.contains(expected), "content={content:?} err={err:?}");
         }
-        let too_large = format!("[[proxies]]\nname = \"x\"\n# {}", "a".repeat(MAX_PROXY_BYTES));
+        let too_large = format!(
+            "[[proxies]]\nname = \"x\"\n# {}",
+            "a".repeat(MAX_PROXY_BYTES)
+        );
         let err = parse_proxy_block(&too_large).unwrap_err();
         assert!(err.contains("代理配置过大"), "{err}");
     }
@@ -992,7 +1049,10 @@ localPort = 22
 
         // 域名与域名管理冲突
         let err = check_conflicts(&[&tcp, &https], &managed, &HashSet::new()).unwrap_err();
-        assert!(err.contains("www.koeika.cn") && err.contains("域名管理"), "{err}");
+        assert!(
+            err.contains("www.koeika.cn") && err.contains("域名管理"),
+            "{err}"
+        );
         assert!(check_conflicts(&[&tcp, &https], &HashSet::new(), &HashSet::new()).is_ok());
         assert!(check_conflicts(&[&tcp, &tcpmux], &managed, &HashSet::new()).is_ok());
 
@@ -1001,7 +1061,8 @@ localPort = 22
             "[[proxies]]\nname = \"evo.mc\"\ntype = \"tcp\"\nlocalPort = 1\nremotePort = 25566\n",
         )
         .unwrap();
-        let err = check_conflicts(&[&tcp, &dup_name], &HashSet::new(), &HashSet::new()).unwrap_err();
+        let err =
+            check_conflicts(&[&tcp, &dup_name], &HashSet::new(), &HashSet::new()).unwrap_err();
         assert!(err.contains("名称重复"), "{err}");
 
         // remotePort 冲突
@@ -1009,7 +1070,8 @@ localPort = 22
             "[[proxies]]\nname = \"other\"\ntype = \"tcp\"\nlocalPort = 1\nremotePort = 25565\n",
         )
         .unwrap();
-        let err = check_conflicts(&[&tcp, &dup_port], &HashSet::new(), &HashSet::new()).unwrap_err();
+        let err =
+            check_conflicts(&[&tcp, &dup_port], &HashSet::new(), &HashSet::new()).unwrap_err();
         assert!(err.contains("tcp/25565"), "{err}");
         // tcp 与 udp 同端口不冲突
         let udp_same_port = parse_proxy_block(
@@ -1023,8 +1085,12 @@ localPort = 22
             "[[proxies]]\nname = \"other\"\ntype = \"https\"\ncustomDomains = [\"www.koeika.cn\"]\nlocalAddr = \"127.0.0.1:81\"\n",
         )
         .unwrap();
-        let err = check_conflicts(&[&https, &dup_domain], &HashSet::new(), &HashSet::new()).unwrap_err();
-        assert!(err.contains("www.koeika.cn") && err.contains("同时出现"), "{err}");
+        let err =
+            check_conflicts(&[&https, &dup_domain], &HashSet::new(), &HashSet::new()).unwrap_err();
+        assert!(
+            err.contains("www.koeika.cn") && err.contains("同时出现"),
+            "{err}"
+        );
 
         // 与域名管理的自定义代理名称冲突
         let domain_proxy_names: HashSet<String> = ["evo.mc".to_string()].into_iter().collect();
@@ -1072,13 +1138,20 @@ remotePort = 25565
         assert_eq!(blocks[0].name, "web-1");
         assert!(is_managed_name(&blocks[0].name));
         assert_eq!(blocks[1].name, "minecraft");
-        assert!(blocks[1].block.starts_with("# 自定义注释\n[[proxies]]"), "{}", blocks[1].block);
+        assert!(
+            blocks[1].block.starts_with("# 自定义注释\n[[proxies]]"),
+            "{}",
+            blocks[1].block
+        );
         // 不允许受管名称时（单块编辑）应报保留名
         let err = parse_proxy_block(&blocks[0].block).unwrap_err();
         assert!(err.contains("保留名"), "{err}");
         // 不允许受管名称解析整份配置时，web-1 也会被拒绝
         let err = parse_config_proxies(content, proxies, false).unwrap_err();
-        assert!(err.contains("proxies[0]") && err.contains("保留名"), "{err}");
+        assert!(
+            err.contains("proxies[0]") && err.contains("保留名"),
+            "{err}"
+        );
     }
 
     #[test]

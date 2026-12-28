@@ -102,7 +102,11 @@ async fn main() -> anyhow::Result<()> {
     };
     let cert = provider.issue(&request).await?;
 
-    let environment = if request.staging { "staging" } else { "production" };
+    let environment = if request.staging {
+        "staging"
+    } else {
+        "production"
+    };
     println!("签发成功（{environment}）");
     println!("  SAN:       {}", cert.sans.join(", "));
     println!("  颁发者:    {}", cert.issuer);

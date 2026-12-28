@@ -266,7 +266,11 @@ async fn download_from_sources_falls_back_to_next_source() {
     let path = frpc_versions::download_and_install_from_sources(
         dir.path(),
         "0.68.0",
-        &[" http://127.0.0.1:1 ".to_string(), bad.base.clone(), good.base.clone()],
+        &[
+            " http://127.0.0.1:1 ".to_string(),
+            bad.base.clone(),
+            good.base.clone(),
+        ],
     )
     .await
     .unwrap();
@@ -289,9 +293,10 @@ async fn download_from_sources_falls_back_to_next_source() {
     assert!(installed_versions(dir.path()).is_empty());
 
     // 全是空白源 → 与单源一样明确报错
-    let err = frpc_versions::download_and_install_from_sources(dir.path(), "0.68.0", &[" ".to_string()])
-        .await
-        .unwrap_err();
+    let err =
+        frpc_versions::download_and_install_from_sources(dir.path(), "0.68.0", &[" ".to_string()])
+            .await
+            .unwrap_err();
     assert!(err.contains("下载源地址为空"), "err = {err}");
 }
 
@@ -519,7 +524,10 @@ async fn api_can_download_install_select_and_delete_version() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
     assert!(
-        body["error"]["message"].as_str().unwrap().contains("正在使用中"),
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("正在使用中"),
         "{body}"
     );
 
@@ -569,9 +577,24 @@ async fn api_can_download_install_select_and_delete_version() {
         .iter()
         .filter_map(|event| event["message"].as_str().map(str::to_string))
         .collect();
-    assert!(messages.iter().any(|m| m.contains("已下载并安装 frpc 0.68.0")), "{messages:?}");
-    assert!(messages.iter().any(|m| m.contains("更新设置：frpc.version")), "{messages:?}");
-    assert!(messages.iter().any(|m| m.contains("已删除 frpc 版本 0.68.0")), "{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("已下载并安装 frpc 0.68.0")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("更新设置：frpc.version")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("已删除 frpc 版本 0.68.0")),
+        "{messages:?}"
+    );
 
     state.frpc.shutdown().await;
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -614,7 +637,10 @@ async fn available_versions_uses_github_api_and_falls_back() {
     let server = serve_releases(200, RELEASES_JSON).await;
     let view = frpc_versions::available_versions_view(&server.base).await;
     assert!(view.live, "message = {:?}", view.message);
-    assert_eq!(view.versions, vec!["0.68.0".to_string(), "0.61.2".to_string()]);
+    assert_eq!(
+        view.versions,
+        vec!["0.68.0".to_string(), "0.61.2".to_string()]
+    );
     assert!(view.message.is_none());
     assert_eq!(view.source, server.base);
 
@@ -640,14 +666,15 @@ async fn available_versions_tries_multiple_sources_in_order() {
     let failing = serve_releases(503, "{}").await;
     let good = serve_releases(200, RELEASES_JSON).await;
     // 第一个源失败 → 自动尝试第二个源（逗号/顺序与配置一致）
-    let view = frpc_versions::available_versions_view_sources(&[
-        failing.base.clone(),
-        good.base.clone(),
-    ])
-    .await;
+    let view =
+        frpc_versions::available_versions_view_sources(&[failing.base.clone(), good.base.clone()])
+            .await;
     assert!(view.live, "message = {:?}", view.message);
     assert_eq!(view.source, good.base);
-    assert_eq!(view.versions, vec!["0.68.0".to_string(), "0.61.2".to_string()]);
+    assert_eq!(
+        view.versions,
+        vec!["0.68.0".to_string(), "0.61.2".to_string()]
+    );
     assert!(view.message.is_none());
 
     // 所有源都失败 → 回退内置常用版本，消息里列出每个源的失败原因
@@ -696,7 +723,12 @@ async fn api_exposes_available_versions_and_config_preview() {
     // 未登录 401
     let response = app
         .clone()
-        .oneshot(Request::builder().uri("/api/frpc/versions/available").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/api/frpc/versions/available")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -734,7 +766,12 @@ async fn api_exposes_available_versions_and_config_preview() {
     let body = body_json(response).await;
     assert_eq!(body["exists"], false);
     assert_eq!(body["source"], "preview");
-    assert!(body["content"].as_str().unwrap().contains("serverAddr = \"\""));
+    assert!(
+        body["content"]
+            .as_str()
+            .unwrap()
+            .contains("serverAddr = \"\"")
+    );
 
     state.frpc.shutdown().await;
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -762,8 +799,14 @@ async fn api_uses_configured_download_sources_and_resets_to_default() {
     let body = body_json(app.clone().oneshot(get("/api/settings")).await.unwrap()).await;
     let download = &body["frpc"]["download"];
     assert_eq!(download["bases"], json!(["http://127.0.0.1:1"]));
-    assert_eq!(download["releases_apis"], json!(["http://127.0.0.1:1/releases"]));
-    assert_eq!(download["default_base"], "https://github.com/fatedier/frp/releases");
+    assert_eq!(
+        download["releases_apis"],
+        json!(["http://127.0.0.1:1/releases"])
+    );
+    assert_eq!(
+        download["default_base"],
+        "https://github.com/fatedier/frp/releases"
+    );
     assert_eq!(
         download["default_releases_api"],
         "https://api.github.com/repos/fatedier/frp/releases"
@@ -772,24 +815,45 @@ async fn api_uses_configured_download_sources_and_resets_to_default() {
 
     // 非法源 → 400，且不落库
     for (payload, expected) in [
-        (json!({"frpc": {"download": {"bases": ["ftp://bad.example/frp"]}}}), "下载源"),
-        (json!({"frpc": {"download": {"bases": ["not a url"]}}}), "下载源"),
-        (json!({"frpc": {"download": {"releases_apis": ["file:///etc/passwd"]}}}), "版本列表源"),
+        (
+            json!({"frpc": {"download": {"bases": ["ftp://bad.example/frp"]}}}),
+            "下载源",
+        ),
+        (
+            json!({"frpc": {"download": {"bases": ["not a url"]}}}),
+            "下载源",
+        ),
+        (
+            json!({"frpc": {"download": {"releases_apis": ["file:///etc/passwd"]}}}),
+            "版本列表源",
+        ),
     ] {
         let response = app
             .clone()
-            .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+            .oneshot(request_json(
+                "PUT",
+                "/api/settings",
+                &cookie,
+                Some(&csrf),
+                &payload,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{payload}");
         let body = body_json(response).await;
         assert!(
-            body["error"]["message"].as_str().unwrap().contains(expected),
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected),
             "{body}"
         );
     }
     let body = body_json(app.clone().oneshot(get("/api/settings")).await.unwrap()).await;
-    assert_eq!(body["frpc"]["download"]["bases"], json!(["http://127.0.0.1:1"]));
+    assert_eq!(
+        body["frpc"]["download"]["bases"],
+        json!(["http://127.0.0.1:1"])
+    );
 
     // 保存多源（按顺序）：不可达 + 校验和不符 + 正常源；版本列表源同理
     let bases = json!([
@@ -798,10 +862,17 @@ async fn api_uses_configured_download_sources_and_resets_to_default() {
         good_release.base.clone(),
     ]);
     let apis = json!([failing_api.base.clone(), good_api.base.clone()]);
-    let payload = json!({"frpc": {"download": {"bases": bases.clone(), "releases_apis": apis.clone()}}});
+    let payload =
+        json!({"frpc": {"download": {"bases": bases.clone(), "releases_apis": apis.clone()}}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -830,7 +901,13 @@ async fn api_uses_configured_download_sources_and_resets_to_default() {
     assert_eq!(body["versions"], json!(["0.68.0", "0.61.2"]));
 
     // 版本视图展示完整有序下载源
-    let body = body_json(app.clone().oneshot(get("/api/frpc/versions")).await.unwrap()).await;
+    let body = body_json(
+        app.clone()
+            .oneshot(get("/api/frpc/versions"))
+            .await
+            .unwrap(),
+    )
+    .await;
     assert_eq!(body["download_base"], "http://127.0.0.1:1");
     assert_eq!(body["download_bases"], bases);
 
@@ -853,7 +930,13 @@ async fn api_uses_configured_download_sources_and_resets_to_default() {
     let payload = json!({"frpc": {"download": {"bases": [], "releases_apis": []}}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -931,15 +1014,27 @@ async fn settings_accept_releases_source_and_derive_versions_api() {
     // 默认源展示为 releases 地址（而不是 /releases/download 前缀）
     let body = body_json(app.clone().oneshot(get("/api/settings")).await.unwrap()).await;
     let download = &body["frpc"]["download"];
-    assert_eq!(download["bases"], json!(["https://github.com/fatedier/frp/releases"]));
-    assert_eq!(download["default_base"], "https://github.com/fatedier/frp/releases");
+    assert_eq!(
+        download["bases"],
+        json!(["https://github.com/fatedier/frp/releases"])
+    );
+    assert_eq!(
+        download["default_base"],
+        "https://github.com/fatedier/frp/releases"
+    );
     assert_eq!(download["customized"], false);
 
     // 旧的 /releases/download 写法与默认等价 → 不算 customized
     let payload = json!({"frpc": {"download": {"bases": ["https://github.com/fatedier/frp/releases/download"]}}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -951,13 +1046,25 @@ async fn settings_accept_releases_source_and_derive_versions_api() {
     let payload = json!({"frpc": {"download": {"bases": [mirrored]}}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = body_json(response).await;
     assert_eq!(body["frpc"]["download"]["customized"], true);
-    let body = body_json(app.clone().oneshot(get("/api/frpc/versions")).await.unwrap()).await;
+    let body = body_json(
+        app.clone()
+            .oneshot(get("/api/frpc/versions"))
+            .await
+            .unwrap(),
+    )
+    .await;
     assert_eq!(body["download_bases"], json!([mirrored]));
     assert_eq!(body["download_base"], mirrored);
 
@@ -987,7 +1094,13 @@ async fn settings_accept_releases_source_and_derive_versions_api() {
     let payload = json!({"frpc": {"download": {"bases": []}}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -1041,22 +1154,35 @@ async fn apply_auto_installs_selected_missing_version() {
     settings.frpc_releases_apis = vec!["http://127.0.0.1:1/releases".into()];
     settings.save(&pool).await.unwrap();
 
-    let manager = FrpcManager::start_with_observe(&config, pool.clone(), Duration::from_millis(300));
+    let manager =
+        FrpcManager::start_with_observe(&config, pool.clone(), Duration::from_millis(300));
     // 启动后 actor 读取设置：选中 0.61.2 但尚未安装，状态如实提示且不会回退到 env
     let before = wait_status(&manager, |status| status.selected_version == "0.61.2").await;
     assert!(!before.installed);
     assert!(before.message.contains("尚未安装"), "{}", before.message);
-    assert!(before.bin.ends_with("frpc/versions/0.61.2/frpc"), "{}", before.bin);
+    assert!(
+        before.bin.ends_with("frpc/versions/0.61.2/frpc"),
+        "{}",
+        before.bin
+    );
 
     let result = manager.apply().await.unwrap();
     assert!(result.ok, "{}", result.message);
-    assert!(result.message.contains("已应用并重启 frpc"), "{}", result.message);
+    assert!(
+        result.message.contains("已应用并重启 frpc"),
+        "{}",
+        result.message
+    );
     let status = manager.status();
     assert!(status.installed, "{}", status.message);
     assert!(status.running);
     assert_eq!(status.selected_version, "0.61.2");
     assert_eq!(status.version.as_deref(), Some("0.61.2"));
-    assert!(status.bin.ends_with("frpc/versions/0.61.2/frpc"), "{}", status.bin);
+    assert!(
+        status.bin.ends_with("frpc/versions/0.61.2/frpc"),
+        "{}",
+        status.bin
+    );
     let installed = data_dir.join("frpc/versions/0.61.2/frpc");
     assert!(installed.is_file());
     assert_eq!(
@@ -1106,7 +1232,8 @@ async fn restart_auto_installs_selected_missing_version() {
     settings.frpc_download_bases = vec![server.base.clone()];
     settings.frpc_releases_apis = vec!["http://127.0.0.1:1/releases".into()];
     settings.save(&pool).await.unwrap();
-    let manager = FrpcManager::start_with_observe(&config, pool.clone(), Duration::from_millis(300));
+    let manager =
+        FrpcManager::start_with_observe(&config, pool.clone(), Duration::from_millis(300));
     assert!(!manager.status().installed);
 
     manager.restart().await.unwrap();
@@ -1160,7 +1287,11 @@ async fn selecting_uninstalled_version_via_api_auto_installs_on_background_apply
     })
     .await;
     assert_eq!(status.version.as_deref(), Some("0.68.0"));
-    assert!(status.bin.ends_with("frpc/versions/0.68.0/frpc"), "{}", status.bin);
+    assert!(
+        status.bin.ends_with("frpc/versions/0.68.0/frpc"),
+        "{}",
+        status.bin
+    );
     assert!(dir.path().join("frpc/versions/0.68.0/frpc").is_file());
     // 测试里没配置 frps 地址，所以自动安装完成后 apply 仍停在「尚未配置」
     let apply = status.last_apply.expect("应有最近应用记录");

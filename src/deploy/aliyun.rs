@@ -68,9 +68,7 @@ fn parse_error(status: u16, body: &str) -> AliyunDeployError {
             match (code, message) {
                 (Some(code), message) => AliyunDeployError::Api {
                     code: code.to_string(),
-                    message: message
-                        .unwrap_or("未知错误")
-                        .to_string(),
+                    message: message.unwrap_or("未知错误").to_string(),
                     request_id: value
                         .get("RequestId")
                         .and_then(Value::as_str)
@@ -216,10 +214,7 @@ impl AliyunDeployer {
         cert_pem: &str,
         key_pem: &str,
     ) -> Result<String, AliyunDeployError> {
-        let cert_name = format!(
-            "frpcert-{}",
-            Utc::now().format("%Y%m%d%H%M%S")
-        );
+        let cert_name = format!("frpcert-{}", Utc::now().format("%Y%m%d%H%M%S"));
         let uploaded = self
             .call(
                 &self.slb_endpoint,
@@ -236,7 +231,11 @@ impl AliyunDeployer {
         let cert_id = uploaded
             .get("ServerCertificateId")
             .and_then(Value::as_str)
-            .ok_or_else(|| AliyunDeployError::Invalid("UploadServerCertificate 响应缺少 ServerCertificateId".into()))?
+            .ok_or_else(|| {
+                AliyunDeployError::Invalid(
+                    "UploadServerCertificate 响应缺少 ServerCertificateId".into(),
+                )
+            })?
             .to_string();
         self.call(
             &self.slb_endpoint,

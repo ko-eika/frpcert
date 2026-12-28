@@ -27,10 +27,10 @@ use chrono::{DateTime, Utc};
 use serde_json::json;
 use tracing::warn;
 
-use crate::acme::{CertProvider, DnsChallenge, DnsProviderKind};
 use crate::acme::alidns::AliyunDns;
 use crate::acme::dnspod::TencentDns;
 use crate::acme::instant::InstantAcmeProvider;
+use crate::acme::{CertProvider, DnsChallenge, DnsProviderKind};
 use crate::auth::{
     CSRF_HEADER, LoginLimiter, SESSION_COOKIE, SessionClaims, constant_time_eq, cookie_value,
     resolve_admin_password, verify_session,
@@ -98,7 +98,14 @@ impl AppState {
         nginx_bin: PathBuf,
     ) -> anyhow::Result<Self> {
         let provider_replaceable = provider.is_none();
-        Self::build(config, db, provider, provider_replaceable, None, Some(nginx_bin))
+        Self::build(
+            config,
+            db,
+            provider,
+            provider_replaceable,
+            None,
+            Some(nginx_bin),
+        )
     }
 
     fn build(
@@ -150,10 +157,14 @@ impl AppState {
             .set_provider(build_provider(&creds, &self.config.data_dir));
         self.deploy.set_credentials(&creds);
         if creds.aliyun.is_none() {
-            warn!("未配置阿里云 API 凭证：阿里云云解析的 DNS-01 自动签发与阿里云 CDN/SLB 同步暂不可用（可在「系统设置 → 云平台 API 凭证」填写）");
+            warn!(
+                "未配置阿里云 API 凭证：阿里云云解析的 DNS-01 自动签发与阿里云 CDN/SLB 同步暂不可用（可在「系统设置 → 云平台 API 凭证」填写）"
+            );
         }
         if creds.tencent.is_none() {
-            warn!("未配置腾讯云 API 凭证：腾讯云 DNSPod 自动签发与腾讯云 CDN/CLB 同步暂不可用（可在「系统设置 → 云平台 API 凭证」填写）");
+            warn!(
+                "未配置腾讯云 API 凭证：腾讯云 DNSPod 自动签发与腾讯云 CDN/CLB 同步暂不可用（可在「系统设置 → 云平台 API 凭证」填写）"
+            );
         }
     }
 
@@ -233,10 +244,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::me))
         .route("/api/overview", get(overview::overview))
-        .route(
-            "/api/domains",
-            get(domains::list).post(domains::create),
-        )
+        .route("/api/domains", get(domains::list).post(domains::create))
         .route(
             "/api/domains/{id}",
             put(domains::update).delete(domains::delete),
@@ -262,7 +270,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/frpc/status", get(frpc::status))
         .route("/api/frpc/apply", post(frpc::apply))
         .route("/api/frpc/restart", post(frpc::restart))
-        .route("/api/frpc/config", get(frpc::config).put(frpc::update_config))
+        .route(
+            "/api/frpc/config",
+            get(frpc::config).put(frpc::update_config),
+        )
         .route(
             "/api/frpc/proxies",
             get(frpc::list_proxies).post(frpc::create_proxy),
@@ -272,12 +283,21 @@ pub fn router(state: AppState) -> Router {
             put(frpc::update_proxy).delete(frpc::delete_proxy),
         )
         .route("/api/frpc/versions", get(frpc::versions))
-        .route("/api/frpc/versions/available", get(frpc::available_versions))
+        .route(
+            "/api/frpc/versions/available",
+            get(frpc::available_versions),
+        )
         .route("/api/frpc/versions/download", post(frpc::download))
         .route("/api/frpc/versions/{version}", delete(frpc::delete_version))
         .route("/api/nginx/versions", get(nginx::versions))
-        .route("/api/nginx/versions/available", get(nginx::available_versions))
-        .route("/api/nginx/versions/download", post(nginx::download_version))
+        .route(
+            "/api/nginx/versions/available",
+            get(nginx::available_versions),
+        )
+        .route(
+            "/api/nginx/versions/download",
+            post(nginx::download_version),
+        )
         .route(
             "/api/nginx/versions/{version}",
             delete(nginx::delete_version),
@@ -291,19 +311,26 @@ pub fn router(state: AppState) -> Router {
         .route("/api/nginx/restart", post(nginx::restart))
         .route("/api/nginx/config", get(nginx::config))
         .route("/api/nginx/logs", get(nginx::logs))
-        .route("/api/nginx/sites", get(nginx::list_sites).post(nginx::create_site))
+        .route(
+            "/api/nginx/sites",
+            get(nginx::list_sites).post(nginx::create_site),
+        )
         .route(
             "/api/nginx/sites/{id}",
             put(nginx::update_site).delete(nginx::delete_site),
         )
         .route("/api/nginx/sites/{id}/enabled", put(nginx::toggle_site))
-        .route("/api/nginx/streams", get(nginx::list_streams).post(nginx::create_stream))
+        .route(
+            "/api/nginx/streams",
+            get(nginx::list_streams).post(nginx::create_stream),
+        )
         .route(
             "/api/nginx/streams/{id}",
             put(nginx::update_stream).delete(nginx::delete_stream),
         )
         .route("/api/nginx/streams/{id}/enabled", put(nginx::toggle_stream))
         .fallback(static_assets::serve)
+        .layer(axum::middleware::from_fn(security_headers))
         .layer(axum::middleware::from_fn(log_api_requests))
         .with_state(state);
 
@@ -320,6 +347,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/healthz", get(healthz))
         .nest_service(&base_path, inner)
         .fallback(root_not_found)
+        .layer(axum::middleware::from_fn(security_headers))
 }
 
 async fn root_not_found(request: Request) -> Response {
@@ -331,6 +359,22 @@ async fn root_not_found(request: Request) -> Response {
 
 async fn healthz() -> Json<serde_json::Value> {
     Json(json!({ "status": "ok", "version": VERSION }))
+}
+
+/// 基础安全响应头：禁止内容嗅探、禁止被嵌入框架、不向外部来源泄漏 Referer。
+async fn security_headers(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    response
 }
 
 async fn log_api_requests(request: Request, next: Next) -> Response {

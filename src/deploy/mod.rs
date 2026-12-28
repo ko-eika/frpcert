@@ -194,7 +194,10 @@ pub fn config_summary(kind: &str, config: &Value) -> String {
             .to_string(),
         KIND_ALIYUN_SLB => format!(
             "{} / {} :{}",
-            config.get("region_id").and_then(Value::as_str).unwrap_or("-"),
+            config
+                .get("region_id")
+                .and_then(Value::as_str)
+                .unwrap_or("-"),
             config
                 .get("load_balancer_id")
                 .and_then(Value::as_str)
@@ -211,7 +214,10 @@ pub fn config_summary(kind: &str, config: &Value) -> String {
                 .get("load_balancer_id")
                 .and_then(Value::as_str)
                 .unwrap_or("-"),
-            config.get("listener_id").and_then(Value::as_str).unwrap_or("-")
+            config
+                .get("listener_id")
+                .and_then(Value::as_str)
+                .unwrap_or("-")
         ),
         _ => String::new(),
     }
@@ -418,7 +424,8 @@ impl DefaultCloudDeployer {
     }
 
     fn missing_tencent() -> String {
-        "未配置腾讯云 API 凭证（可在「系统设置 → 云平台 API 凭证」填写腾讯云 SecretId / SecretKey）".into()
+        "未配置腾讯云 API 凭证（可在「系统设置 → 云平台 API 凭证」填写腾讯云 SecretId / SecretKey）"
+            .into()
     }
 }
 
@@ -509,9 +516,8 @@ pub struct DeployManager {
 
 impl DeployManager {
     pub fn new(db: SqlitePool, config: Arc<Config>) -> Self {
-        let deployer: Arc<dyn CloudDeployer> = Arc::new(DefaultCloudDeployer::new(
-            CloudCredentials::default(),
-        ));
+        let deployer: Arc<dyn CloudDeployer> =
+            Arc::new(DefaultCloudDeployer::new(CloudCredentials::default()));
         Self {
             db,
             config,
@@ -567,7 +573,8 @@ impl DeployManager {
                 return Vec::new();
             }
         };
-        let targets: Vec<DeployTargetRow> = targets.into_iter().filter(|t| t.enabled != 0).collect();
+        let targets: Vec<DeployTargetRow> =
+            targets.into_iter().filter(|t| t.enabled != 0).collect();
         if targets.is_empty() {
             return Vec::new();
         }
@@ -667,7 +674,12 @@ impl DeployManager {
         });
     }
 
-    async fn log_target(&self, domain: &str, target: &DeployTargetRow, outcome: Result<&str, String>) {
+    async fn log_target(
+        &self,
+        domain: &str,
+        target: &DeployTargetRow,
+        outcome: Result<&str, String>,
+    ) {
         let config: Value = serde_json::from_str(&target.config).unwrap_or(Value::Null);
         let summary = config_summary(&target.kind, &config);
         let label = kind_label(&target.kind);
@@ -725,11 +737,22 @@ mod tests {
         assert_eq!(target.kind, KIND_ALIYUN_CDN);
         assert_eq!(target.name, "主站 CDN");
         assert_eq!(target.config["domain"], "static.example.com");
-        assert_eq!(config_summary(&target.kind, &target.config), "static.example.com");
+        assert_eq!(
+            config_summary(&target.kind, &target.config),
+            "static.example.com"
+        );
         // 未知字段 / 非法域名
-        assert!(validate_target("aliyun_cdn", "", true, &json!({ "domain": "bad domain" })).is_err());
         assert!(
-            validate_target("aliyun_cdn", "", true, &json!({ "domain": "a.com", "x": 1 })).is_err()
+            validate_target("aliyun_cdn", "", true, &json!({ "domain": "bad domain" })).is_err()
+        );
+        assert!(
+            validate_target(
+                "aliyun_cdn",
+                "",
+                true,
+                &json!({ "domain": "a.com", "x": 1 })
+            )
+            .is_err()
         );
     }
 
@@ -765,13 +788,18 @@ mod tests {
             &json!({ "region": "ap-guangzhou", "load_balancer_id": "lb-123", "listener_id": "lbl-456" }),
         )
         .unwrap();
-        assert_eq!(config_summary(&clb.kind, &clb.config), "ap-guangzhou / lb-123 / lbl-456");
-        assert!(validate_target(
-            "tencent_clb",
-            "",
-            true,
-            &json!({ "region": "ap-guangzhou", "load_balancer_id": "lb-123" })
-        )
-        .is_err());
+        assert_eq!(
+            config_summary(&clb.kind, &clb.config),
+            "ap-guangzhou / lb-123 / lbl-456"
+        );
+        assert!(
+            validate_target(
+                "tencent_clb",
+                "",
+                true,
+                &json!({ "region": "ap-guangzhou", "load_balancer_id": "lb-123" })
+            )
+            .is_err()
+        );
     }
 }

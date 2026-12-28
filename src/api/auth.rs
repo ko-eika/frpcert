@@ -39,7 +39,10 @@ pub async fn login(
     }
 
     // 用户名和密码都完整校验，避免靠响应时间区分「用户名错」和「密码错」。
-    let user_ok = constant_time_eq(request.username.as_bytes(), state.config.admin_user.as_bytes());
+    let user_ok = constant_time_eq(
+        request.username.as_bytes(),
+        state.config.admin_user.as_bytes(),
+    );
     let pass_ok = verify_password(&state.password_hash, &request.password);
     if !(user_ok && pass_ok) {
         state.limiter.record_failure(now);
@@ -49,7 +52,13 @@ pub async fn login(
             .filter(|ch| !ch.is_control())
             .take(64)
             .collect();
-        db::log_event(&state.db, None, "warn", &format!("登录失败（用户名：{shown}）")).await;
+        db::log_event(
+            &state.db,
+            None,
+            "warn",
+            &format!("登录失败（用户名：{shown}）"),
+        )
+        .await;
         return Err(ApiError::InvalidCredentials);
     }
 

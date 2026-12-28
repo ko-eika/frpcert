@@ -54,7 +54,9 @@ async fn test_app_with_settings(
     .await
     .unwrap();
     for (key, value) in settings {
-        frpcert::settings::set_value(&pool, key, value).await.unwrap();
+        frpcert::settings::set_value(&pool, key, value)
+            .await
+            .unwrap();
     }
     let state = AppState::new(config, pool).unwrap();
     let router = api::router(state.clone());
@@ -123,6 +125,23 @@ async fn healthz_works_without_auth() {
     let body = body_json(response).await;
     assert_eq!(body["status"], "ok");
     assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+}
+
+#[tokio::test]
+async fn responses_include_security_headers() {
+    let dir = tempfile::tempdir().unwrap();
+    let (app, _state) = test_app(dir.path()).await;
+    let response = app.oneshot(get("/api/healthz")).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.headers().get("x-content-type-options").unwrap(),
+        "nosniff"
+    );
+    assert_eq!(response.headers().get("x-frame-options").unwrap(), "DENY");
+    assert_eq!(
+        response.headers().get("referrer-policy").unwrap(),
+        "no-referrer"
+    );
 }
 
 #[tokio::test]
@@ -212,7 +231,11 @@ async fn me_logout_flow_enforces_csrf() {
     let (cookie, csrf) = login(&app).await;
 
     // 已登录：/me 返回用户名与同一个 CSRF token
-    let response = app.clone().oneshot(get_as("/api/auth/me", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/auth/me", &cookie))
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = body_json(response).await;
     assert_eq!(body["username"], "admin");
@@ -234,7 +257,11 @@ async fn me_logout_flow_enforces_csrf() {
     let body = body_json(response).await;
     assert_eq!(body["error"]["code"], "forbidden");
 
-    let response = app.clone().oneshot(logout(Some("wrong-token"))).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(logout(Some("wrong-token")))
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
     // 带正确 CSRF → 200，并下发清除 Cookie
@@ -332,10 +359,20 @@ async fn overview_requires_auth_and_reports_stats() {
     let past = (chrono::Utc::now() - chrono::Duration::days(1))
         .to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
     insert_domain(&state, "a.example.com", Some(&soon), None).await;
-    insert_domain(&state, "b.example.com", Some(&past), Some("签发失败：timeout")).await;
+    insert_domain(
+        &state,
+        "b.example.com",
+        Some(&past),
+        Some("签发失败：timeout"),
+    )
+    .await;
     insert_domain(&state, "c.example.com", None, None).await;
 
-    let response = app.clone().oneshot(get_as("/api/overview", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/overview", &cookie))
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = body_json(response).await;
     assert_eq!(body["domains"]["total"], 3);
@@ -362,7 +399,9 @@ async fn serves_embedded_frontend_with_spa_fallback() {
         .unwrap()
         .to_string();
     assert!(content_type.starts_with("text/html"), "{content_type}");
-    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+    let bytes = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .unwrap();
     let html = String::from_utf8_lossy(&bytes);
     assert!(html.contains("<div id=\"app\">"), "index.html 内容异常");
 
@@ -400,11 +439,10 @@ async fn data_persists_across_reopen() {
 
     // 重新打开同一个 DATA_DIR（模拟进程重启）
     let pool = db::open(dir.path()).await.unwrap();
-    let logins: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE message = '登录成功'")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let logins: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE message = '登录成功'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
     assert_eq!(logins, 1);
     let value: Option<String> =
         sqlx::query_scalar("SELECT value FROM settings WHERE key = 'test.key'")
@@ -531,7 +569,13 @@ async fn settings_are_validated_and_token_is_write_only() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, None, &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            None,
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -539,7 +583,13 @@ async fn settings_are_validated_and_token_is_write_only() {
     // 正常保存：响应里绝不出现 token 明文
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -579,7 +629,13 @@ async fn settings_are_validated_and_token_is_write_only() {
     let keep = json!({"frps": {"auth_token": "", "server_addr": "frps2.example.com"}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &keep))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &keep,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -606,7 +662,13 @@ async fn settings_are_validated_and_token_is_write_only() {
     ] {
         let response = app
             .clone()
-            .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &bad))
+            .oneshot(request_json(
+                "PUT",
+                "/api/settings",
+                &cookie,
+                Some(&csrf),
+                &bad,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "payload {bad}");
@@ -618,7 +680,13 @@ async fn settings_are_validated_and_token_is_write_only() {
     let select_missing = json!({"frpc": {"version": "0.61.2"}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &select_missing))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &select_missing,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -657,13 +725,23 @@ async fn settings_are_validated_and_token_is_write_only() {
     }
     let apply = last_apply.expect("后台 apply 应留下自动安装失败记录");
     assert!(!apply.ok);
-    assert!(apply.message.contains("自动安装 frpc 0.61.2 失败"), "{}", apply.message);
+    assert!(
+        apply.message.contains("自动安装 frpc 0.61.2 失败"),
+        "{}",
+        apply.message
+    );
     assert!(!state.frpc.status().installed);
     // 切回默认版本后再检查事件记录
     let back = json!({"frpc": {"version": "0.68.0"}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &back))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &back,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -687,7 +765,11 @@ async fn settings_are_validated_and_token_is_write_only() {
         })
         .collect();
     assert!(!updates.is_empty());
-    assert!(updates.iter().all(|event| !event["message"].as_str().unwrap().contains("s3cret-token")));
+    assert!(
+        updates
+            .iter()
+            .all(|event| !event["message"].as_str().unwrap().contains("s3cret-token"))
+    );
     assert!(
         events.as_array().unwrap().iter().any(|event| {
             event["message"]
@@ -726,12 +808,15 @@ async fn settings_env_view_is_read_only_and_never_leaks_secrets() {
         .await
         .unwrap();
     let text = String::from_utf8(bytes.to_vec()).unwrap();
-    assert!(!text.contains(SECRET), "响应里不应包含 SESSION_SECRET：{text}");
+    assert!(
+        !text.contains(SECRET),
+        "响应里不应包含 SESSION_SECRET：{text}"
+    );
     assert!(!text.contains(PASSWORD), "响应里不应包含管理员密码：{text}");
     assert!(!text.contains("test-env-key-ignored"), "{text}");
     assert!(!text.contains("test-env-secret-ignored"), "{text}");
     let body: Value = serde_json::from_str(&text).unwrap();
-    assert_eq!(body["env"]["listen_addr"], "0.0.0.0:8090");
+    assert_eq!(body["env"]["listen_addr"], "0.0.0.0:8100");
     assert_eq!(body["env"]["admin_user"], "admin");
     assert_eq!(body["env"]["data_dir"], dir.path().to_str().unwrap());
     assert_eq!(body["env"]["base_path"], "");
@@ -758,7 +843,13 @@ async fn settings_env_view_is_read_only_and_never_leaks_secrets() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -809,7 +900,13 @@ async fn settings_cloud_credentials_and_check_interval_update_without_restart() 
     ] {
         let response = app
             .clone()
-            .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &bad))
+            .oneshot(request_json(
+                "PUT",
+                "/api/settings",
+                &cookie,
+                Some(&csrf),
+                &bad,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "payload {bad}");
@@ -825,7 +922,13 @@ async fn settings_cloud_credentials_and_check_interval_update_without_restart() 
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -839,7 +942,10 @@ async fn settings_cloud_credentials_and_check_interval_update_without_restart() 
         "AKIDtestvalue",
         "test-tx-sk-value",
     ] {
-        assert!(!text.contains(secret), "响应里不应回显凭证 {secret}：{text}");
+        assert!(
+            !text.contains(secret),
+            "响应里不应回显凭证 {secret}：{text}"
+        );
     }
     let body: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(body["env"]["ali_key_set"], true);
@@ -1046,7 +1152,10 @@ async fn settings_notify_webhook_is_write_only_and_test_endpoint_sends() {
         .unwrap();
     let text = String::from_utf8(bytes.to_vec()).unwrap();
     assert!(!text.contains(token), "响应不应回显 Webhook token：{text}");
-    assert!(!text.contains(&hook_url), "响应不应回显 Webhook 地址：{text}");
+    assert!(
+        !text.contains(&hook_url),
+        "响应不应回显 Webhook 地址：{text}"
+    );
     let body: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(body["notify"]["webhook_set"], true);
     assert_eq!(body["notify"]["retention_days"], 30);
@@ -1170,7 +1279,12 @@ async fn notifier_dispatches_new_matching_events_and_never_leaks_webhook() {
     assert_eq!(received.len(), 3, "{received:?}");
     assert_eq!(received[0]["level"], "error");
     assert_eq!(received[0]["title"], "系统告警");
-    assert!(received[0]["message"].as_str().unwrap().contains("模拟错误"));
+    assert!(
+        received[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("模拟错误")
+    );
     assert_eq!(received[1]["title"], "证书签发成功");
     assert_eq!(received[1]["level"], "info");
     assert_eq!(received[2]["title"], "证书到期提醒");
@@ -1229,7 +1343,13 @@ async fn domains_crud_validation_and_events() {
     ] {
         let response = app
             .clone()
-            .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &bad))
+            .oneshot(request_json(
+                "POST",
+                "/api/domains",
+                &cookie,
+                Some(&csrf),
+                &bad,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "payload {bad}");
@@ -1246,7 +1366,13 @@ async fn domains_crud_validation_and_events() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -1315,7 +1441,13 @@ async fn domains_crud_validation_and_events() {
     let second = json!({"domain": "other.example.com", "local_addr": "127.0.0.1:7000"});
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &second))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &second,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -1429,9 +1561,21 @@ async fn domains_crud_validation_and_events() {
         .iter()
         .map(|event| event["message"].as_str().unwrap_or("").to_string())
         .collect();
-    assert!(messages.iter().any(|m| m.starts_with("新增域名 app.example.com")));
-    assert!(messages.iter().any(|m| m.starts_with("修改域名 app.example.com")));
-    assert!(messages.iter().any(|m| m.starts_with("删除域名 app.example.com")));
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.starts_with("新增域名 app.example.com"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.starts_with("修改域名 app.example.com"))
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.starts_with("删除域名 app.example.com"))
+    );
     assert!(messages.iter().any(|m| m.contains("同时删除证书文件")));
 
     let response = app
@@ -1461,10 +1605,17 @@ async fn events_pagination_uses_before_id_cursor() {
 
     // 登录 1 条 + 新增 5 个域名 5 条事件
     for i in 0..5 {
-        let payload = json!({"domain": format!("d{i}.example.com"), "local_addr": "127.0.0.1:8080"});
+        let payload =
+            json!({"domain": format!("d{i}.example.com"), "local_addr": "127.0.0.1:8080"});
         let response = app
             .clone()
-            .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &payload))
+            .oneshot(request_json(
+                "POST",
+                "/api/domains",
+                &cookie,
+                Some(&csrf),
+                &payload,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::CREATED);
@@ -1557,7 +1708,13 @@ async fn cert_endpoint_returns_metadata_from_cert_file() {
     let payload = json!({"domain": "cert.example.com", "local_addr": "127.0.0.1:8080"});
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     let created = body_json(response).await;
@@ -1576,7 +1733,11 @@ async fn cert_endpoint_returns_metadata_from_cert_file() {
     std::fs::create_dir_all(&cert_dir).unwrap();
     let key = rcgen::KeyPair::generate().unwrap();
     let params = rcgen::CertificateParams::new(vec!["cert.example.com".to_string()]).unwrap();
-    std::fs::write(cert_dir.join("cert.pem"), params.self_signed(&key).unwrap().pem()).unwrap();
+    std::fs::write(
+        cert_dir.join("cert.pem"),
+        params.self_signed(&key).unwrap().pem(),
+    )
+    .unwrap();
 
     let response = app
         .clone()
@@ -1633,21 +1794,29 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     let response = app
         .clone()
-        .oneshot(Request::builder()
-            .method("POST")
-            .uri("/api/domains")
-            .header(header::COOKIE, &cookie)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Body::from(json!({
-                "domain": "upload.example.com", "local_addr": "127.0.0.1:8080",
-                "cert_source": "upload", "cert_pem": "x", "key_pem": "y"
-            }).to_string()))
-            .unwrap())
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/domains")
+                .header(header::COOKIE, &cookie)
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({
+                        "domain": "upload.example.com", "local_addr": "127.0.0.1:8080",
+                        "cert_source": "upload", "cert_pem": "x", "key_pem": "y"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
-    let (cert, key) = make_cert(&["upload.example.com", "www.upload.example.com"], (2030, 1, 1));
+    let (cert, key) = make_cert(
+        &["upload.example.com", "www.upload.example.com"],
+        (2030, 1, 1),
+    );
 
     // 非法输入：缺证书 / 缺私钥 / 私钥不匹配 / SAN 不覆盖 / 不支持的证书方式 / 自动签发却带证书
     for (label, payload, needle) in [
@@ -1679,13 +1848,22 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
     ] {
         let response = app
             .clone()
-            .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &payload))
+            .oneshot(request_json(
+                "POST",
+                "/api/domains",
+                &cookie,
+                Some(&csrf),
+                &payload,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{label}");
         let body = body_json(response).await;
         assert!(
-            body["error"]["message"].as_str().unwrap_or("").contains(needle),
+            body["error"]["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains(needle),
             "{label}: {body}"
         );
     }
@@ -1705,12 +1883,18 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert!(body_json(response).await["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("不匹配"));
+    assert!(
+        body_json(response).await["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("不匹配")
+    );
     // 校验失败不应留下域名记录
-    let response = app.clone().oneshot(get_as("/api/domains", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/domains", &cookie))
+        .await
+        .unwrap();
     assert_eq!(body_json(response).await.as_array().unwrap().len(), 0);
 
     // 用自定义上传新增域名：立即有效、证书文件落盘、来源为 upload
@@ -1739,7 +1923,10 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
     assert_eq!(created["cert"]["cert_source"], "upload");
     assert_eq!(created["cert"]["status"], "valid");
     assert!(created["cert"]["days_left"].as_i64().unwrap() > 0);
-    assert_eq!(created["cert"]["san"], json!(["upload.example.com", "www.upload.example.com"]));
+    assert_eq!(
+        created["cert"]["san"],
+        json!(["upload.example.com", "www.upload.example.com"])
+    );
     assert!(created.get("key_pem").is_none());
     let cert_dir = dir.path().join("certs").join("upload.example.com");
     assert!(cert_dir.join("fullchain.pem").is_file());
@@ -1749,7 +1936,11 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(cert_dir.join("privkey.pem")).unwrap().permissions().mode() & 0o777;
+        let mode = std::fs::metadata(cert_dir.join("privkey.pem"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777;
         assert_eq!(mode, 0o600);
     }
 
@@ -1766,10 +1957,12 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert!(body_json(response).await["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("不支持自动续签"));
+    assert!(
+        body_json(response).await["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("不支持自动续签")
+    );
 
     // 编辑时不能直接带证书内容；也不能把 acme 域名直接改成 upload
     let response = app
@@ -1812,14 +2005,20 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert!(body_json(response).await["error"]["message"]
-        .as_str()
-        .unwrap()
-        .contains("上传证书"));
+    assert!(
+        body_json(response).await["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("上传证书")
+    );
 
     // 替换证书：改 SAN 后重新上传（先改附加域名 → 提示重新上传；再上传覆盖）
     let (cert2, key2) = make_cert(
-        &["upload.example.com", "www.upload.example.com", "api.upload.example.com"],
+        &[
+            "upload.example.com",
+            "www.upload.example.com",
+            "api.upload.example.com",
+        ],
         (2031, 1, 1),
     );
     let response = app
@@ -1841,10 +2040,12 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
     let edited = body_json(response).await;
     assert_eq!(edited["cert"]["cert_source"], "upload");
     assert_eq!(edited["cert"]["status"], "error");
-    assert!(edited["cert"]["last_error"]
-        .as_str()
-        .unwrap()
-        .contains("重新上传"));
+    assert!(
+        edited["cert"]["last_error"]
+            .as_str()
+            .unwrap()
+            .contains("重新上传")
+    );
 
     let response = app
         .clone()
@@ -1864,7 +2065,11 @@ async fn uploaded_cert_domains_create_replace_and_switch_source() {
     assert_eq!(replaced["cert"]["last_error"], Value::Null);
     assert_eq!(
         replaced["cert"]["san"],
-        json!(["upload.example.com", "www.upload.example.com", "api.upload.example.com"])
+        json!([
+            "upload.example.com",
+            "www.upload.example.com",
+            "api.upload.example.com"
+        ])
     );
 
     // 上传接口同样校验：不匹配的私钥 400 且不破坏已有证书
@@ -1951,8 +2156,7 @@ async fn frpc_endpoints_report_status_and_apply() {
     .unwrap();
     std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-    let (app, state) =
-        test_app_with_settings(dir.path(), &[], &[("frpc.version", "0.68.0")]).await;
+    let (app, state) = test_app_with_settings(dir.path(), &[], &[("frpc.version", "0.68.0")]).await;
     let (cookie, csrf) = login(&app).await;
 
     // 初始：已安装但未运行
@@ -1970,7 +2174,13 @@ async fn frpc_endpoints_report_status_and_apply() {
     // 未配置 frps 时 apply 返回 400 和明确错误
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/frpc/apply", &cookie, Some(&csrf), &json!({})))
+        .oneshot(request_json(
+            "POST",
+            "/api/frpc/apply",
+            &cookie,
+            Some(&csrf),
+            &json!({}),
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
@@ -1984,7 +2194,13 @@ async fn frpc_endpoints_report_status_and_apply() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &settings_payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &settings_payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -1995,7 +2211,13 @@ async fn frpc_endpoints_report_status_and_apply() {
     let domain_payload = json!({"domain": "app.example.com", "local_addr": "127.0.0.1:8080"});
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &domain_payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &domain_payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -2017,14 +2239,25 @@ async fn frpc_endpoints_report_status_and_apply() {
 
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/frpc/apply", &cookie, Some(&csrf), &json!({})))
+        .oneshot(request_json(
+            "POST",
+            "/api/frpc/apply",
+            &cookie,
+            Some(&csrf),
+            &json!({}),
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = body_json(response).await;
     assert_eq!(body["running"], true);
     assert_eq!(body["last_apply"]["ok"], true);
-    assert!(body["last_apply"]["message"].as_str().unwrap().contains("1 个代理"));
+    assert!(
+        body["last_apply"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("1 个代理")
+    );
     assert!(dir.path().join("frpc.toml").is_file());
 
     // overview 里的 frpc 状态来自守护进程
@@ -2040,7 +2273,13 @@ async fn frpc_endpoints_report_status_and_apply() {
     // 手动重启
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/frpc/restart", &cookie, Some(&csrf), &json!({})))
+        .oneshot(request_json(
+            "POST",
+            "/api/frpc/restart",
+            &cookie,
+            Some(&csrf),
+            &json!({}),
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2056,7 +2295,11 @@ async fn frpc_versions_are_listed_selected_and_deleted() {
     let (cookie, csrf) = login(&app).await;
 
     // 未登录不可访问
-    let response = app.clone().oneshot(get("/api/frpc/versions")).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get("/api/frpc/versions"))
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 
     // 尚未选择任何版本：active 为空，versions 列表为空
@@ -2069,14 +2312,24 @@ async fn frpc_versions_are_listed_selected_and_deleted() {
     let body = body_json(response).await;
     assert_eq!(body["active"], "");
     assert_eq!(body["download_supported"], true);
-    assert!(body["known_versions"].as_array().unwrap().iter().any(|v| v == "0.68.0"));
+    assert!(
+        body["known_versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|v| v == "0.68.0")
+    );
     let versions = body["versions"].as_array().unwrap();
     assert!(versions.is_empty(), "{body}");
 
     // 手工放一个托管版本：0.61.2
     let managed = dir.path().join("frpc/versions/0.61.2/frpc");
     std::fs::create_dir_all(managed.parent().unwrap()).unwrap();
-    std::fs::write(&managed, "#!/bin/sh\nif [ \"$1\" = \"-v\" ]; then echo 0.61.2; fi\n").unwrap();
+    std::fs::write(
+        &managed,
+        "#!/bin/sh\nif [ \"$1\" = \"-v\" ]; then echo 0.61.2; fi\n",
+    )
+    .unwrap();
 
     let response = app
         .clone()
@@ -2103,7 +2356,13 @@ async fn frpc_versions_are_listed_selected_and_deleted() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &select))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &select,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2140,13 +2399,25 @@ async fn frpc_versions_are_listed_selected_and_deleted() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
-    assert!(body["error"]["message"].as_str().unwrap().contains("正在使用中"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("正在使用中"),
+        "{body}"
+    );
 
     // 切回默认版本 0.68.0 后可删除 0.61.2
     let back = json!({"frpc": {"version": "0.68.0"}});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &back))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &back,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2250,7 +2521,13 @@ keyPath = "/etc/frp/cert/evil.key"
     let payload = json!({"content": content, "apply": false});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/frpc/config", &cookie, None, &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/frpc/config",
+            &cookie,
+            None,
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -2258,7 +2535,13 @@ keyPath = "/etc/frp/cert/evil.key"
     // 解析到界面（不应用）：占位 token 不覆盖已有 token，响应不回显任何 token
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/frpc/config", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/frpc/config",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2266,15 +2549,24 @@ keyPath = "/etc/frp/cert/evil.key"
         .await
         .unwrap();
     let text = String::from_utf8(bytes.to_vec()).unwrap();
-    assert!(!text.contains("original-token-123"), "响应不应包含 token：{text}");
-    assert!(!text.contains("<redacted>"), "响应不应回显占位 token：{text}");
+    assert!(
+        !text.contains("original-token-123"),
+        "响应不应包含 token：{text}"
+    );
+    assert!(
+        !text.contains("<redacted>"),
+        "响应不应回显占位 token：{text}"
+    );
     let body: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(body["applied"], false);
     assert_eq!(body["parsed"]["token_updated"], false);
     assert_eq!(body["parsed"]["proxy_count"], 0);
     assert_eq!(body["parsed"]["custom_proxies"]["added"], 1);
     assert_eq!(body["parsed"]["custom_proxies"]["total"], 1);
-    assert_eq!(body["parsed"]["custom_proxies"]["disabled_present"], json!([]));
+    assert_eq!(
+        body["parsed"]["custom_proxies"]["disabled_present"],
+        json!([])
+    );
     assert_eq!(
         body["parsed"]["changed"],
         json!([
@@ -2303,12 +2595,21 @@ keyPath = "/etc/frp/cert/evil.key"
     assert_eq!(body["settings"]["frpc"]["transport"]["protocol"], "quic");
     assert_eq!(body["settings"]["frpc"]["transport"]["pool_count"], 4);
     assert_eq!(body["settings"]["frpc"]["transport"]["tcp_mux"], false);
-    assert_eq!(body["settings"]["frpc"]["transport"]["heartbeat_interval"], 15);
-    assert_eq!(body["settings"]["frpc"]["transport"]["heartbeat_timeout"], 45);
+    assert_eq!(
+        body["settings"]["frpc"]["transport"]["heartbeat_interval"],
+        15
+    );
+    assert_eq!(
+        body["settings"]["frpc"]["transport"]["heartbeat_timeout"],
+        45
+    );
     assert_eq!(body["settings"]["frpc"]["transport"]["tls_enable"], false);
     assert_eq!(body["settings"]["frpc"]["log"]["level"], "debug");
     assert!(body["settings"].get("auth_token").is_none());
-    assert!(state.frpc.status().last_apply.is_none(), "apply=false 不应触发应用");
+    assert!(
+        state.frpc.status().last_apply.is_none(),
+        "apply=false 不应触发应用"
+    );
 
     // 已保存进数据库，token 保持原值
     let token: Option<String> =
@@ -2331,7 +2632,10 @@ keyPath = "/etc/frp/cert/evil.key"
         "{messages:?}"
     );
     assert!(messages[0].contains("frps.server_addr"), "{messages:?}");
-    assert!(messages[0].contains("同步自定义代理 +1 ~0 -0"), "{messages:?}");
+    assert!(
+        messages[0].contains("同步自定义代理 +1 ~0 -0"),
+        "{messages:?}"
+    );
     assert!(!messages[0].contains("original-token-123"), "{messages:?}");
 
     // 填入明文 token → 只更新 token
@@ -2339,7 +2643,13 @@ keyPath = "/etc/frp/cert/evil.key"
     let payload = json!({"content": rotated, "apply": false});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/frpc/config", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/frpc/config",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2347,7 +2657,10 @@ keyPath = "/etc/frp/cert/evil.key"
         .await
         .unwrap();
     let text = String::from_utf8(bytes.to_vec()).unwrap();
-    assert!(!text.contains("rotated-token-456"), "响应不应包含 token：{text}");
+    assert!(
+        !text.contains("rotated-token-456"),
+        "响应不应包含 token：{text}"
+    );
     let body: Value = serde_json::from_str(&text).unwrap();
     assert_eq!(body["parsed"]["token_updated"], true);
     assert_eq!(body["parsed"]["changed"], json!(["frps.auth_token"]));
@@ -2362,7 +2675,13 @@ keyPath = "/etc/frp/cert/evil.key"
     // 同一份配置再解析一次：无变更
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/frpc/config", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/frpc/config",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2388,7 +2707,13 @@ log.level = "warn"
     let payload = json!({"content": applied_content, "apply": true});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/frpc/config", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/frpc/config",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2419,7 +2744,11 @@ log.level = "warn"
     }
     let apply = last_apply.expect("apply=true 应触发后台应用");
     assert!(!apply.ok);
-    assert!(apply.message.contains("尚未选择 frpc 版本"), "{}", apply.message);
+    assert!(
+        apply.message.contains("尚未选择 frpc 版本"),
+        "{}",
+        apply.message
+    );
 
     // 非法内容 → 400，且不修改已保存的设置
     for (bad, expected) in [
@@ -2437,14 +2766,27 @@ log.level = "warn"
         let payload = json!({"content": bad, "apply": false});
         let response = app
             .clone()
-            .oneshot(request_json("PUT", "/api/frpc/config", &cookie, Some(&csrf), &payload))
+            .oneshot(request_json(
+                "PUT",
+                "/api/frpc/config",
+                &cookie,
+                Some(&csrf),
+                &payload,
+            ))
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "content={bad:?}");
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "content={bad:?}"
+        );
         let body = body_json(response).await;
         assert_eq!(body["error"]["code"], "bad_request");
         assert!(
-            body["error"]["message"].as_str().unwrap().contains(expected),
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected),
             "{body}"
         );
     }
@@ -2508,7 +2850,13 @@ async fn settings_log_file_options_round_trip() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2530,7 +2878,10 @@ async fn settings_log_file_options_round_trip() {
     assert!(content.contains("log.level = \"debug\""), "{content}");
     assert!(content.contains("log.to = \"log/frpc.log\""), "{content}");
     assert!(content.contains("log.maxDays = 7"), "{content}");
-    assert!(content.contains("log.disablePrintColor = true"), "{content}");
+    assert!(
+        content.contains("log.disablePrintColor = true"),
+        "{content}"
+    );
 
     // 非法值 → 400 且不改变已保存设置
     for (bad_log, expected) in [
@@ -2542,21 +2893,37 @@ async fn settings_log_file_options_round_trip() {
         let payload = json!({ "frpc": { "log": bad_log } });
         let response = app
             .clone()
-            .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+            .oneshot(request_json(
+                "PUT",
+                "/api/settings",
+                &cookie,
+                Some(&csrf),
+                &payload,
+            ))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{payload}");
         let body = body_json(response).await;
         assert!(
-            body["error"]["message"].as_str().unwrap().contains(expected),
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected),
             "{body}"
         );
     }
     // 清空 log.to → 回到 stdout
-    let payload = json!({ "frpc": { "log": { "to": "", "max_days": 3, "disable_print_color": false } } });
+    let payload =
+        json!({ "frpc": { "log": { "to": "", "max_days": 3, "disable_print_color": false } } });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/settings", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/settings",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2592,7 +2959,13 @@ async fn custom_proxies_crud_conflicts_and_config_sync() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &domain_payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &domain_payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -2616,7 +2989,13 @@ remotePort = 25565
     let create_payload = json!({"content": tcp_content, "apply": false});
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/frpc/proxies", &cookie, None, &create_payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/frpc/proxies",
+            &cookie,
+            None,
+            &create_payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -2633,7 +3012,13 @@ remotePort = 25565
     // 新增 TCP 自定义代理
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/frpc/proxies", &cookie, Some(&csrf), &create_payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/frpc/proxies",
+            &cookie,
+            Some(&csrf),
+            &create_payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -2650,7 +3035,13 @@ remotePort = 25565
     // 重名 → 409；保留名 / 非法块 / 域名与域名管理冲突 → 400
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/frpc/proxies", &cookie, Some(&csrf), &create_payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/frpc/proxies",
+            &cookie,
+            Some(&csrf),
+            &create_payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CONFLICT);
@@ -2672,13 +3063,26 @@ remotePort = 25565
         let payload = json!({"content": bad, "apply": false});
         let response = app
             .clone()
-            .oneshot(request_json("POST", "/api/frpc/proxies", &cookie, Some(&csrf), &payload))
+            .oneshot(request_json(
+                "POST",
+                "/api/frpc/proxies",
+                &cookie,
+                Some(&csrf),
+                &payload,
+            ))
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "content={bad:?}");
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "content={bad:?}"
+        );
         let body = body_json(response).await;
         assert!(
-            body["error"]["message"].as_str().unwrap().contains(expected),
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected),
             "{body}"
         );
     }
@@ -2741,7 +3145,10 @@ localAddr = "127.0.0.1:9090"
     let body = body_json(response).await;
     let content = body["content"].as_str().unwrap();
     assert!(content.contains("name = \"web-1\""), "{content}");
-    assert!(content.contains("## 我的世界\n[[proxies]]\nname = \"evo.mc\""), "{content}");
+    assert!(
+        content.contains("## 我的世界\n[[proxies]]\nname = \"evo.mc\""),
+        "{content}"
+    );
     assert!(content.contains("name = \"custom-https\""), "{content}");
 
     // 停用 → 预览里消失，启用状态保留
@@ -2815,7 +3222,8 @@ localAddr = "127.0.0.1:9090"
 
     // 通过 frpc.toml 反向同步：新增 + 更新，停用的（custom-https）未出现在文本中会被保留？
     // custom-https 当前是启用的且不在文本里 → 删除；再准备一个停用的代理验证保留。
-    let paused_content = "[[proxies]]\nname = \"paused\"\ntype = \"udp\"\nlocalPort = 5353\nremotePort = 5353\n";
+    let paused_content =
+        "[[proxies]]\nname = \"paused\"\ntype = \"udp\"\nlocalPort = 5353\nremotePort = 5353\n";
     let response = app
         .clone()
         .oneshot(request_json(
@@ -2869,24 +3277,32 @@ remotePort = 7777
     let payload = json!({"content": config_content, "apply": false});
     let response = app
         .clone()
-        .oneshot(request_json("PUT", "/api/frpc/config", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            "/api/frpc/config",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = body_json(response).await;
     // 受管代理 cert 路径与域名管理生成的不一致 → 提示；但仅警告不阻止保存
     assert!(
-        body["parsed"]["warnings"].as_array().unwrap().iter().any(|warning| {
-            warning
-                .as_str()
-                .unwrap()
-                .contains("受管 [[proxies]]")
-        }),
+        body["parsed"]["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|warning| { warning.as_str().unwrap().contains("受管 [[proxies]]") }),
         "{body}"
     );
     assert_eq!(body["parsed"]["custom_proxies"]["added"], 1);
     assert_eq!(body["parsed"]["custom_proxies"]["updated"], 1);
-    assert_eq!(body["parsed"]["custom_proxies"]["removed"], 1, "custom-https 不在文本中且启用中 → 删除");
+    assert_eq!(
+        body["parsed"]["custom_proxies"]["removed"], 1,
+        "custom-https 不在文本中且启用中 → 删除"
+    );
     assert_eq!(body["parsed"]["custom_proxies"]["total"], 3);
     let names: Vec<&str> = body["proxies"]
         .as_array()
@@ -2920,7 +3336,13 @@ localAddr = "127.0.0.1:8080"
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
-    assert!(body["error"]["message"].as_str().unwrap().contains("app.example.com"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("app.example.com"),
+        "{body}"
+    );
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM custom_proxies")
         .fetch_one(&state.db)
         .await
@@ -2930,7 +3352,11 @@ localAddr = "127.0.0.1:8080"
     // 删除：未知 id 404；正常删除返回剩余列表并写事件
     let response = app
         .clone()
-        .oneshot(delete_request("/api/frpc/proxies/999999?apply=false", &cookie, &csrf))
+        .oneshot(delete_request(
+            "/api/frpc/proxies/999999?apply=false",
+            &cookie,
+            &csrf,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
@@ -2953,19 +3379,42 @@ localAddr = "127.0.0.1:8080"
         .collect();
     assert_eq!(names, vec!["paused", "terraria"]);
 
-    let messages: Vec<String> =
-        sqlx::query_scalar("SELECT message FROM events WHERE message LIKE '%自定义代理%' ORDER BY id")
-            .fetch_all(&state.db)
-            .await
-            .unwrap();
-    assert!(messages.iter().any(|m| m == "新增自定义代理「evo.mc」（tcp）"), "{messages:?}");
-    assert!(messages.iter().any(|m| m == "修改自定义代理「minecraft」：重命名为「minecraft」、更新配置、启用"), "{messages:?}");
-    assert!(messages.iter().any(|m| m == "删除自定义代理「minecraft」（tcp）"), "{messages:?}");
+    let messages: Vec<String> = sqlx::query_scalar(
+        "SELECT message FROM events WHERE message LIKE '%自定义代理%' ORDER BY id",
+    )
+    .fetch_all(&state.db)
+    .await
+    .unwrap();
     assert!(
-        messages.iter().any(|m| m == "从 frpc.toml 同步自定义代理（未应用，等待「保存并应用」）：+1 ~1 -1"),
+        messages
+            .iter()
+            .any(|m| m == "新增自定义代理「evo.mc」（tcp）"),
         "{messages:?}"
     );
-    assert!(messages.iter().all(|m| !m.contains("localPort") && !m.contains("crtPath")), "事件不应包含代理内容：{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .any(|m| m == "修改自定义代理「minecraft」：重命名为「minecraft」、更新配置、启用"),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m == "删除自定义代理「minecraft」（tcp）"),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m == "从 frpc.toml 同步自定义代理（未应用，等待「保存并应用」）：+1 ~1 -1"),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .all(|m| !m.contains("localPort") && !m.contains("crtPath")),
+        "事件不应包含代理内容：{messages:?}"
+    );
 
     let _ = paused_id;
     state.frpc.shutdown().await;
@@ -3030,7 +3479,10 @@ async fn base_path_serves_panel_under_prefix() {
     let html = String::from_utf8_lossy(&bytes);
     assert!(html.contains("<base href=\"/frpcert/\">"), "{html}");
     assert!(!html.contains("src=\"/assets/"), "资源应为相对路径：{html}");
-    assert!(!html.contains("href=\"/assets/"), "资源应为相对路径：{html}");
+    assert!(
+        !html.contains("href=\"/assets/"),
+        "资源应为相对路径：{html}"
+    );
 
     // SPA 回退：前缀下的前端路由同样返回 index.html（带注入的 base）。
     let response = app.clone().oneshot(get("/frpcert/domains")).await.unwrap();
@@ -3041,11 +3493,7 @@ async fn base_path_serves_panel_under_prefix() {
     assert!(String::from_utf8_lossy(&bytes).contains("<base href=\"/frpcert/\">"));
 
     // 前缀下未知的 API 路径仍是统一的 404 JSON。
-    let response = app
-        .clone()
-        .oneshot(get("/frpcert/api/nope"))
-        .await
-        .unwrap();
+    let response = app.clone().oneshot(get("/frpcert/api/nope")).await.unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let body = body_json(response).await;
     assert_eq!(body["error"]["code"], "not_found");
@@ -3096,7 +3544,13 @@ async fn domain_proxy_name_is_customizable_and_validated() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -3112,7 +3566,13 @@ async fn domain_proxy_name_is_customizable_and_validated() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &dup))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &dup,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CONFLICT);
@@ -3128,10 +3588,20 @@ async fn domain_proxy_name_is_customizable_and_validated() {
         });
         let response = app
             .clone()
-            .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &bad))
+            .oneshot(request_json(
+                "POST",
+                "/api/domains",
+                &cookie,
+                Some(&csrf),
+                &bad,
+            ))
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "proxy_name={bad_name}");
+        assert_eq!(
+            response.status(),
+            StatusCode::BAD_REQUEST,
+            "proxy_name={bad_name}"
+        );
     }
 
     // 编辑：留空 → 回到默认 web-<id>
@@ -3143,7 +3613,13 @@ async fn domain_proxy_name_is_customizable_and_validated() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", &format!("/api/domains/{id}"), &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            &format!("/api/domains/{id}"),
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -3159,7 +3635,13 @@ async fn domain_proxy_name_is_customizable_and_validated() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", &format!("/api/domains/{id}"), &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "PUT",
+            &format!("/api/domains/{id}"),
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -3185,7 +3667,13 @@ async fn domain_proxy_toggle_syncs_domain_and_managed_proxy_view() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -3205,7 +3693,11 @@ async fn domain_proxy_toggle_syncs_domain_and_managed_proxy_view() {
             .unwrap()
     };
 
-    let response = app.clone().oneshot(get_as("/api/frpc/config", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/frpc/config", &cookie))
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let config = body_json(response).await;
     let managed = managed_of(&config);
@@ -3231,17 +3723,30 @@ async fn domain_proxy_toggle_syncs_domain_and_managed_proxy_view() {
     assert_eq!(updated["enabled"], false);
     assert_eq!(updated["proxy_name"], "webapp");
 
-    let response = app.clone().oneshot(get_as("/api/domains", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/domains", &cookie))
+        .await
+        .unwrap();
     let rows = body_json(response).await;
     assert_eq!(rows[0]["enabled"], false);
 
-    let response = app.clone().oneshot(get_as("/api/frpc/config", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/frpc/config", &cookie))
+        .await
+        .unwrap();
     let config = body_json(response).await;
     let managed = managed_of(&config);
     assert_eq!(managed["enabled"], false);
     assert_eq!(managed["in_config"], false);
     assert_eq!(managed["status"], "disabled");
-    assert!(!config["content"].as_str().unwrap().contains("name = \"webapp\""));
+    assert!(
+        !config["content"]
+            .as_str()
+            .unwrap()
+            .contains("name = \"webapp\"")
+    );
 
     // 再次启用 → 恢复写入配置
     let response = app
@@ -3257,7 +3762,11 @@ async fn domain_proxy_toggle_syncs_domain_and_managed_proxy_view() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(body_json(response).await["enabled"], true);
-    let response = app.clone().oneshot(get_as("/api/frpc/config", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/frpc/config", &cookie))
+        .await
+        .unwrap();
     assert_eq!(managed_of(&body_json(response).await)["status"], "active");
 
     // 不存在 → 404；无 CSRF → 403
@@ -3287,7 +3796,11 @@ async fn domain_proxy_toggle_syncs_domain_and_managed_proxy_view() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
     // 事件记录了启停
-    let response = app.clone().oneshot(get_as("/api/events?limit=50", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/events?limit=50", &cookie))
+        .await
+        .unwrap();
     let events = body_json(response).await;
     let messages: Vec<String> = events
         .as_array()
@@ -3295,8 +3808,18 @@ async fn domain_proxy_toggle_syncs_domain_and_managed_proxy_view() {
         .iter()
         .filter_map(|event| event["message"].as_str().map(str::to_string))
         .collect();
-    assert!(messages.iter().any(|m| m.contains("停用域名 toggle.example.com")), "{messages:?}");
-    assert!(messages.iter().any(|m| m.contains("启用域名 toggle.example.com")), "{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("停用域名 toggle.example.com")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("启用域名 toggle.example.com")),
+        "{messages:?}"
+    );
 
     wait_for_events_to_settle(&app, &cookie).await;
     state.frpc.shutdown().await;
@@ -3320,7 +3843,13 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &payload))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &payload,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::CREATED);
@@ -3338,12 +3867,24 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("POST", "/api/domains", &cookie, Some(&csrf), &bad))
+        .oneshot(request_json(
+            "POST",
+            "/api/domains",
+            &cookie,
+            Some(&csrf),
+            &bad,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
-    assert!(body["error"]["message"].as_str().unwrap().contains("DNS 服务商"), "{body}");
+    assert!(
+        body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("DNS 服务商"),
+        "{body}"
+    );
 
     // 修改域名：省略 dns_provider 时回落为 aliyun（保持老客户端兼容），这里显式保留 tencent
     let update = json!({
@@ -3357,7 +3898,13 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     });
     let response = app
         .clone()
-        .oneshot(request_json("PUT", &format!("/api/domains/{id}"), &cookie, Some(&csrf), &update))
+        .oneshot(request_json(
+            "PUT",
+            &format!("/api/domains/{id}"),
+            &cookie,
+            Some(&csrf),
+            &update,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -3366,7 +3913,11 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     assert_eq!(body["local_addr"], "127.0.0.1:8081");
 
     // 目标接口需要登录 + CSRF
-    let response = app.clone().oneshot(get(&format!("/api/domains/{id}/targets"))).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get(&format!("/api/domains/{id}/targets")))
+        .await
+        .unwrap();
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     let create_target = json!({
         "kind": "aliyun_cdn",
@@ -3502,7 +4053,13 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     // 手动同步：没有证书文件 → 启用的目标记录 error，不给停用目标写结果
     let response = app
         .clone()
-        .oneshot(request_json("POST", &format!("/api/domains/{id}/deploy"), &cookie, Some(&csrf), &json!({})))
+        .oneshot(request_json(
+            "POST",
+            &format!("/api/domains/{id}/deploy"),
+            &cookie,
+            Some(&csrf),
+            &json!({}),
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -3511,11 +4068,21 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     assert_eq!(results.len(), 1, "只应同步启用的目标：{sync}");
     assert_eq!(results[0]["target_id"], clb_id);
     assert_eq!(results[0]["ok"], false);
-    assert!(results[0]["message"].as_str().unwrap().contains("证书文件不存在"));
+    assert!(
+        results[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("证书文件不存在")
+    );
     let targets = sync["targets"].as_array().unwrap();
     let clb_view = targets.iter().find(|t| t["id"] == clb_id).unwrap();
     assert_eq!(clb_view["last_status"], "error");
-    assert!(clb_view["last_error"].as_str().unwrap().contains("证书文件不存在"));
+    assert!(
+        clb_view["last_error"]
+            .as_str()
+            .unwrap()
+            .contains("证书文件不存在")
+    );
     let cdn_view = targets.iter().find(|t| t["id"] == target_id).unwrap();
     assert_eq!(cdn_view["last_status"], "pending");
 
@@ -3555,7 +4122,11 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let response = app
         .clone()
-        .oneshot(delete_request(&format!("/api/domains/{id}/targets/{clb_id}"), &cookie, &csrf))
+        .oneshot(delete_request(
+            &format!("/api/domains/{id}/targets/{clb_id}"),
+            &cookie,
+            &csrf,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -3569,7 +4140,11 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     // 删除域名后其同步目标一并删除
     let response = app
         .clone()
-        .oneshot(delete_request(&format!("/api/domains/{id}?delete_certs=0"), &cookie, &csrf))
+        .oneshot(delete_request(
+            &format!("/api/domains/{id}?delete_certs=0"),
+            &cookie,
+            &csrf,
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
@@ -3580,7 +4155,11 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
     assert_eq!(remaining, 0);
 
     // 事件记录（目标名称 / 摘要，不含任何密钥）
-    let response = app.clone().oneshot(get_as("/api/events?limit=50", &cookie)).await.unwrap();
+    let response = app
+        .clone()
+        .oneshot(get_as("/api/events?limit=50", &cookie))
+        .await
+        .unwrap();
     let events = body_json(response).await;
     let messages: Vec<String> = events
         .as_array()
@@ -3588,9 +4167,24 @@ async fn domains_dns_provider_and_deploy_targets_crud() {
         .iter()
         .filter_map(|event| event["message"].as_str().map(str::to_string))
         .collect();
-    assert!(messages.iter().any(|m| m.contains("新增证书同步目标：阿里云 CDN（sync.example.com）")), "{messages:?}");
-    assert!(messages.iter().any(|m| m.contains("修改证书同步目标：阿里云 CDN（sync.example.com） · 主站 CDN")), "{messages:?}");
-    assert!(messages.iter().any(|m| m.contains("删除证书同步目标：腾讯云 CLB")), "{messages:?}");
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("新增证书同步目标：阿里云 CDN（sync.example.com）")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("修改证书同步目标：阿里云 CDN（sync.example.com） · 主站 CDN")),
+        "{messages:?}"
+    );
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.contains("删除证书同步目标：腾讯云 CLB")),
+        "{messages:?}"
+    );
 
     wait_for_events_to_settle(&app, &cookie).await;
     state.frpc.shutdown().await;

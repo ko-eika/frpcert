@@ -251,7 +251,10 @@ impl fmt::Debug for Settings {
             .field("frpc_log_level", &self.frpc_log_level)
             .field("frpc_log_to", &self.frpc_log_to)
             .field("frpc_log_max_days", &self.frpc_log_max_days)
-            .field("frpc_log_disable_print_color", &self.frpc_log_disable_print_color)
+            .field(
+                "frpc_log_disable_print_color",
+                &self.frpc_log_disable_print_color,
+            )
             .field("frpc_admin_port", &self.frpc_admin_port)
             .field(
                 "frpc_admin_password",
@@ -265,8 +268,14 @@ impl fmt::Debug for Settings {
             .field("frpc_releases_apis", &self.frpc_releases_apis)
             .field("ali_key", &redact_optional(&self.ali_key))
             .field("ali_secret", &redact_optional(&self.ali_secret))
-            .field("tencent_secret_id", &redact_optional(&self.tencent_secret_id))
-            .field("tencent_secret_key", &redact_optional(&self.tencent_secret_key))
+            .field(
+                "tencent_secret_id",
+                &redact_optional(&self.tencent_secret_id),
+            )
+            .field(
+                "tencent_secret_key",
+                &redact_optional(&self.tencent_secret_key),
+            )
             .field("check_interval_secs", &self.check_interval_secs)
             .field(
                 "notify_webhook_url",
@@ -514,10 +523,9 @@ impl Settings {
             nginx_version: get(KEY_NGINX_VERSION)
                 .and_then(|value| crate::nginx_versions::normalize_version(&value).ok())
                 .unwrap_or_default(),
-            nginx_download_bases: stored_source_list(get(KEY_NGINX_DOWNLOAD_BASES))
-                .unwrap_or_else(|| {
-                    vec![crate::nginx_versions::DEFAULT_NGINX_DOWNLOAD_BASE.to_string()]
-                }),
+            nginx_download_bases: stored_source_list(get(KEY_NGINX_DOWNLOAD_BASES)).unwrap_or_else(
+                || vec![crate::nginx_versions::DEFAULT_NGINX_DOWNLOAD_BASE.to_string()],
+            ),
         })
     }
 
@@ -550,13 +558,19 @@ impl Settings {
             (KEY_FRPS_SERVER_ADDR, self.frps_server_addr.clone()),
             (KEY_FRPS_SERVER_PORT, self.frps_server_port.to_string()),
             (KEY_FRPS_AUTH_TOKEN, self.frps_auth_token.clone()),
-            (KEY_FRPS_LOGIN_FAIL_EXIT, self.frps_login_fail_exit.to_string()),
+            (
+                KEY_FRPS_LOGIN_FAIL_EXIT,
+                self.frps_login_fail_exit.to_string(),
+            ),
             (KEY_ACME_EMAIL, self.acme_email.clone()),
             (KEY_ACME_STAGING, self.acme_staging.to_string()),
             (KEY_RENEW_DAYS, self.renew_days_before.to_string()),
             (KEY_FRPC_VERSION, self.frpc_version.clone()),
             (KEY_FRPC_USER, self.frpc_user.clone()),
-            (KEY_FRPC_TRANSPORT_PROTOCOL, self.frpc_transport.protocol.clone()),
+            (
+                KEY_FRPC_TRANSPORT_PROTOCOL,
+                self.frpc_transport.protocol.clone(),
+            ),
             (
                 KEY_FRPC_TRANSPORT_POOL_COUNT,
                 self.frpc_transport.pool_count.to_string(),
@@ -594,7 +608,10 @@ impl Settings {
                 serde_json::to_string(&self.frpc_releases_apis)
                     .unwrap_or_else(|_| "[]".to_string()),
             ),
-            (KEY_CHECK_INTERVAL_SECS, self.check_interval_secs.to_string()),
+            (
+                KEY_CHECK_INTERVAL_SECS,
+                self.check_interval_secs.to_string(),
+            ),
             (KEY_NOTIFY_WEBHOOK_URL, self.notify_webhook_url.clone()),
             (
                 KEY_EVENTS_RETENTION_DAYS,
@@ -642,9 +659,8 @@ impl Settings {
 
     pub fn view(&self, config: &Config) -> SettingsView {
         // 默认源按「releases 地址」展示（`.../releases`）；download 前缀与 releases 地址视为同一源。
-        let default_base = crate::frpc_versions::source_display(
-            crate::frpc_versions::DEFAULT_FRP_DOWNLOAD_BASE,
-        );
+        let default_base =
+            crate::frpc_versions::source_display(crate::frpc_versions::DEFAULT_FRP_DOWNLOAD_BASE);
         let default_releases_api = crate::frpc_versions::DEFAULT_FRP_RELEASES_API.to_string();
         let same_base = self.frpc_download_bases.len() == 1
             && crate::frpc_versions::resolve_source(&self.frpc_download_bases[0]).download_base
@@ -787,8 +803,8 @@ pub fn validate_server_addr(raw: &str) -> Result<String, String> {
         return Err("服务器地址应为域名或 IP，不带协议、端口和路径".into());
     }
     let host = value.trim_start_matches('[').trim_end_matches(']');
-    let is_ip = host.parse::<std::net::Ipv4Addr>().is_ok()
-        || host.parse::<std::net::Ipv6Addr>().is_ok();
+    let is_ip =
+        host.parse::<std::net::Ipv4Addr>().is_ok() || host.parse::<std::net::Ipv6Addr>().is_ok();
     if is_ip || crate::domains::is_valid_hostname(value) {
         Ok(value.to_ascii_lowercase())
     } else {
@@ -809,8 +825,7 @@ pub fn validate_email(raw: &str) -> Result<String, String> {
         || domain.is_empty()
         || !domain.contains('.')
         || value.contains(char::is_whitespace)
-        || value.contains('@')
-            && value.matches('@').count() > 1
+        || value.contains('@') && value.matches('@').count() > 1
     {
         return Err("邮箱格式不合法".into());
     }
@@ -832,7 +847,7 @@ pub fn validate_renew_days(days: i64) -> Result<i64, String> {
 }
 
 /// 校验后台证书检查间隔（秒）：1 分钟 ..= 7 天。
-/// 校验 nginx HTTP 监听端口：1024–65535（避免占用特权端口与 8090 面板端口由 API 另行校验）。
+/// 校验 nginx HTTP 监听端口：1024–65535（避免占用特权端口与 8100 面板端口由 API 另行校验）。
 pub fn validate_nginx_http_port(port: u16) -> Result<u16, String> {
     if !(MIN_NGINX_HTTP_PORT..=MAX_NGINX_HTTP_PORT).contains(&port) {
         return Err(format!(
@@ -858,7 +873,10 @@ pub fn validate_credential(raw: &str, label: &str) -> Result<String, String> {
     if value.len() > 256 {
         return Err(format!("{label}过长（最多 256 个字符）"));
     }
-    if value.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+    if value
+        .chars()
+        .any(|ch| ch.is_whitespace() || ch.is_control())
+    {
         return Err(format!("{label}不能包含空白或控制字符"));
     }
     Ok(value.to_string())
@@ -873,9 +891,14 @@ pub fn validate_webhook_url(raw: &str) -> Result<String, String> {
         return Ok(String::new());
     }
     if value.len() > MAX_WEBHOOK_URL_LEN {
-        return Err(format!("Webhook 地址过长（最多 {MAX_WEBHOOK_URL_LEN} 个字符）"));
+        return Err(format!(
+            "Webhook 地址过长（最多 {MAX_WEBHOOK_URL_LEN} 个字符）"
+        ));
     }
-    if value.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+    if value
+        .chars()
+        .any(|ch| ch.is_whitespace() || ch.is_control())
+    {
         return Err("Webhook 地址不能包含空白或控制字符".into());
     }
     let parsed = reqwest::Url::parse(value).map_err(|_| "Webhook 地址格式不合法".to_string())?;
@@ -1016,7 +1039,10 @@ pub fn validate_source_url(raw: &str) -> Result<String, String> {
     if value.len() > MAX_SOURCE_URL_LEN {
         return Err(format!("地址过长（最多 {MAX_SOURCE_URL_LEN} 个字符）"));
     }
-    if value.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+    if value
+        .chars()
+        .any(|ch| ch.is_whitespace() || ch.is_control())
+    {
         return Err("地址不能包含空白或控制字符".into());
     }
     let parsed = reqwest::Url::parse(value).map_err(|err| format!("URL 不合法：{err}"))?;
@@ -1040,8 +1066,8 @@ pub fn validate_source_url(raw: &str) -> Result<String, String> {
 pub fn validate_source_list(label: &str, input: &[String]) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     for raw in input {
-        let url = validate_source_url(raw)
-            .map_err(|err| format!("{label}「{}」：{err}", raw.trim()))?;
+        let url =
+            validate_source_url(raw).map_err(|err| format!("{label}「{}」：{err}", raw.trim()))?;
         if !out.contains(&url) {
             out.push(url);
         }
@@ -1075,15 +1101,14 @@ mod tests {
             frpc_admin_port: 17401,
             frpc_admin_password: "derived-admin-password".into(),
             frpc_download_bases: vec!["https://github.com/fatedier/frp/releases/download".into()],
-            frpc_releases_apis: vec![
-                "https://api.github.com/repos/fatedier/frp/releases".into(),
-            ],
+            frpc_releases_apis: vec!["https://api.github.com/repos/fatedier/frp/releases".into()],
             ali_key: Some("ali-key-secret-value".into()),
             ali_secret: Some("ali-secret-value".into()),
             tencent_secret_id: None,
             tencent_secret_key: None,
             check_interval_secs: DEFAULT_CHECK_INTERVAL_SECS,
-            notify_webhook_url: "https://oapi.dingtalk.com/robot/send?access_token=webhook-secret".into(),
+            notify_webhook_url: "https://oapi.dingtalk.com/robot/send?access_token=webhook-secret"
+                .into(),
             events_retention_days: DEFAULT_EVENTS_RETENTION_DAYS,
             nginx_enabled: false,
             nginx_http_port: DEFAULT_NGINX_HTTP_PORT,
@@ -1110,7 +1135,8 @@ mod tests {
     fn webhook_url_and_retention_days_are_validated() {
         assert_eq!(validate_webhook_url("").unwrap(), "");
         assert_eq!(
-            validate_webhook_url(" https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc ").unwrap(),
+            validate_webhook_url(" https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc ")
+                .unwrap(),
             "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc"
         );
         for bad in [
@@ -1124,7 +1150,9 @@ mod tests {
         ] {
             assert!(validate_webhook_url(bad).is_err(), "应拒绝 {bad:?}");
         }
-        assert!(validate_webhook_url(&format!("https://example.com/{}", "a".repeat(1100))).is_err());
+        assert!(
+            validate_webhook_url(&format!("https://example.com/{}", "a".repeat(1100))).is_err()
+        );
 
         assert_eq!(validate_events_retention_days(1).unwrap(), 1);
         assert_eq!(validate_events_retention_days(3650).unwrap(), 3650);
@@ -1154,7 +1182,10 @@ mod tests {
     #[test]
     fn check_interval_and_credentials_are_validated() {
         assert_eq!(validate_check_interval(60).unwrap(), 60);
-        assert_eq!(validate_check_interval(MAX_CHECK_INTERVAL_SECS).unwrap(), 7 * 86400);
+        assert_eq!(
+            validate_check_interval(MAX_CHECK_INTERVAL_SECS).unwrap(),
+            7 * 86400
+        );
         assert!(validate_check_interval(59).is_err());
         assert!(validate_check_interval(0).is_err());
         assert!(validate_check_interval(MAX_CHECK_INTERVAL_SECS + 1).is_err());
@@ -1213,16 +1244,25 @@ mod tests {
         assert!(!view.env.cert_provider_ready);
         assert!(view.env.dns_providers.is_empty());
         let text = format!("{creds:?}");
-        assert!(!text.contains("db-key") && !text.contains("db-secret"), "{text}");
+        assert!(
+            !text.contains("db-key") && !text.contains("db-secret"),
+            "{text}"
+        );
     }
 
     #[test]
     fn server_addr_accepts_host_and_ip_forms() {
         assert_eq!(validate_server_addr("").unwrap(), "");
-        assert_eq!(validate_server_addr(" frps.example.com ").unwrap(), "frps.example.com");
+        assert_eq!(
+            validate_server_addr(" frps.example.com ").unwrap(),
+            "frps.example.com"
+        );
         assert_eq!(validate_server_addr("1.2.3.4").unwrap(), "1.2.3.4");
         assert_eq!(validate_server_addr("2001:db8::1").unwrap(), "2001:db8::1");
-        assert_eq!(validate_server_addr("[2001:db8::1]").unwrap(), "[2001:db8::1]");
+        assert_eq!(
+            validate_server_addr("[2001:db8::1]").unwrap(),
+            "[2001:db8::1]"
+        );
         for bad in [
             "https://frps.example.com",
             "frps.example.com:7000",
@@ -1236,8 +1276,18 @@ mod tests {
     #[test]
     fn email_allows_empty_and_rejects_bad_shapes() {
         assert_eq!(validate_email("").unwrap(), "");
-        assert_eq!(validate_email(" ops@example.com ").unwrap(), "ops@example.com");
-        for bad in ["ops", "ops@", "@example.com", "ops@example", "a b@example.com", "a@@b.com"] {
+        assert_eq!(
+            validate_email(" ops@example.com ").unwrap(),
+            "ops@example.com"
+        );
+        for bad in [
+            "ops",
+            "ops@",
+            "@example.com",
+            "ops@example",
+            "a b@example.com",
+            "a@@b.com",
+        ] {
             assert!(validate_email(bad).is_err(), "should reject {bad:?}");
         }
     }
@@ -1253,10 +1303,21 @@ mod tests {
 
     #[test]
     fn frpc_version_selection_accepts_only_semver() {
-        assert_eq!(validate_frpc_version_selection("v0.68.0").unwrap(), "0.68.0");
-        assert_eq!(validate_frpc_version_selection(" 0.61.2 ").unwrap(), "0.61.2");
-        for bad in ["", "env", "ENV", "../x", "0.68", "latest", "0.68.0/x", "a.b.c"] {
-            assert!(validate_frpc_version_selection(bad).is_err(), "应拒绝 {bad:?}");
+        assert_eq!(
+            validate_frpc_version_selection("v0.68.0").unwrap(),
+            "0.68.0"
+        );
+        assert_eq!(
+            validate_frpc_version_selection(" 0.61.2 ").unwrap(),
+            "0.61.2"
+        );
+        for bad in [
+            "", "env", "ENV", "../x", "0.68", "latest", "0.68.0/x", "a.b.c",
+        ] {
+            assert!(
+                validate_frpc_version_selection(bad).is_err(),
+                "应拒绝 {bad:?}"
+            );
         }
     }
 
@@ -1336,7 +1397,8 @@ mod tests {
         let err = validate_source_list("下载源", &too_many).unwrap_err();
         assert!(err.contains("最多配置 8 个"), "{err}");
 
-        let err = validate_source_list("版本列表源", &["ftp://bad.example".to_string()]).unwrap_err();
+        let err =
+            validate_source_list("版本列表源", &["ftp://bad.example".to_string()]).unwrap_err();
         assert!(err.contains("版本列表源「ftp://bad.example」"), "{err}");
     }
 

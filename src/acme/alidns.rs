@@ -8,6 +8,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use chrono::Utc;
@@ -16,7 +17,6 @@ use reqwest::Client;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use sha1::Sha1;
-use async_trait::async_trait;
 use thiserror::Error;
 use tokio::sync::Mutex;
 use tracing::{debug, info, warn};
@@ -86,8 +86,7 @@ pub struct DnsRecord {
 
 /// 阿里云 RPC 签名的百分号编码：只保留 RFC3986 的非保留字符，其余按 UTF-8 字节编码成大写 `%XX`。
 pub fn percent_encode(input: &str) -> String {
-    const UNRESERVED: &[u8] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~";
+    const UNRESERVED: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~";
     let mut out = String::with_capacity(input.len());
     for &byte in input.as_bytes() {
         if UNRESERVED.contains(&byte) {
@@ -291,9 +290,7 @@ impl AliyunDns {
         let secret = std::env::var("ALI_SECRET")
             .map_err(|_| AlidnsError::Invalid("缺少环境变量 ALI_SECRET".into()))?;
         if key.trim().is_empty() || secret.trim().is_empty() {
-            return Err(AlidnsError::Invalid(
-                "ALI_KEY / ALI_SECRET 不能为空".into(),
-            ));
+            return Err(AlidnsError::Invalid("ALI_KEY / ALI_SECRET 不能为空".into()));
         }
         Self::new(key.trim(), secret.trim())
     }
@@ -580,7 +577,10 @@ mod tests {
                 "%26Version%3D2015-01-09",
             )
         );
-        assert_eq!(sign_rpc("GET", "testsecret", &p), "K3hNeRBUbqBz8BcXS5BZzsh2eg4=");
+        assert_eq!(
+            sign_rpc("GET", "testsecret", &p),
+            "K3hNeRBUbqBz8BcXS5BZzsh2eg4="
+        );
     }
 
     #[test]
@@ -589,10 +589,7 @@ mod tests {
             challenge_fqdn("app.example.com"),
             "_acme-challenge.app.example.com"
         );
-        assert_eq!(
-            challenge_fqdn("example.com"),
-            "_acme-challenge.example.com"
-        );
+        assert_eq!(challenge_fqdn("example.com"), "_acme-challenge.example.com");
         assert_eq!(
             challenge_fqdn("*.example.com"),
             "_acme-challenge.example.com"
@@ -615,7 +612,12 @@ mod tests {
         );
         assert_eq!(
             zone_candidates("_acme-challenge.a.b.example.com.cn"),
-            vec!["a.b.example.com.cn", "b.example.com.cn", "example.com.cn", "com.cn"]
+            vec![
+                "a.b.example.com.cn",
+                "b.example.com.cn",
+                "example.com.cn",
+                "com.cn"
+            ]
         );
         assert!(zone_candidates("example.com").is_empty());
     }

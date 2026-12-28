@@ -48,7 +48,13 @@ impl TencentDeployer {
             ));
         }
         // 提前校验默认端点初始化可用（不在构造时发请求）
-        TencentClient::new(&secret_id, &secret_key, CDN_SERVICE, CDN_VERSION, CDN_ENDPOINT)?;
+        TencentClient::new(
+            &secret_id,
+            &secret_key,
+            CDN_SERVICE,
+            CDN_VERSION,
+            CDN_ENDPOINT,
+        )?;
         Ok(Self {
             secret_id,
             secret_key,
@@ -65,14 +71,24 @@ impl TencentDeployer {
     }
 
     fn cdn_client(&self) -> Result<TencentClient, TencentDeployError> {
-        TencentClient::new(&self.secret_id, &self.secret_key, CDN_SERVICE, CDN_VERSION, &self.cdn_endpoint)
+        TencentClient::new(
+            &self.secret_id,
+            &self.secret_key,
+            CDN_SERVICE,
+            CDN_VERSION,
+            &self.cdn_endpoint,
+        )
     }
 
     fn clb_client(&self, region: &str) -> Result<TencentClient, TencentDeployError> {
-        Ok(
-            TencentClient::new(&self.secret_id, &self.secret_key, CLB_SERVICE, CLB_VERSION, &self.clb_endpoint)?
-                .with_region(region),
-        )
+        Ok(TencentClient::new(
+            &self.secret_id,
+            &self.secret_key,
+            CLB_SERVICE,
+            CLB_VERSION,
+            &self.clb_endpoint,
+        )?
+        .with_region(region))
     }
 
     /// 更新腾讯云 CDN 加速域名证书（`UpdateCertificate`）。

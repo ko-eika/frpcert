@@ -12,7 +12,9 @@ use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use frpcert::acme::dnspod::TencentDns;
-use frpcert::acme::{CertError, CertProvider, DnsChallenge, DnsProviderKind, IssueRequest, IssuedCert};
+use frpcert::acme::{
+    CertError, CertProvider, DnsChallenge, DnsProviderKind, IssueRequest, IssuedCert,
+};
 use frpcert::config::Config;
 use frpcert::db;
 use frpcert::deploy::aliyun::AliyunDeployer;
@@ -43,7 +45,10 @@ fn test_config(data_dir: &Path) -> Config {
 /// mock 服务端记录下来的请求参数（Action → 参数表）。
 type SeenRequests = Arc<Mutex<Vec<HashMap<String, String>>>>;
 
-async fn aliyun_handler(State(seen): State<SeenRequests>, Query(params): Query<HashMap<String, String>>) -> Json<Value> {
+async fn aliyun_handler(
+    State(seen): State<SeenRequests>,
+    Query(params): Query<HashMap<String, String>>,
+) -> Json<Value> {
     let action = params.get("Action").cloned().unwrap_or_default();
     seen.lock().unwrap().push(params);
     match action.as_str() {
@@ -99,7 +104,9 @@ async fn tencent_handler(
     if action == "DescribeDomain" {
         let domain = body.get("Domain").and_then(Value::as_str).unwrap_or("");
         if domain == "example.com" {
-            return Json(json!({ "Response": { "Domain": { "Name": "example.com" }, "RequestId": "r1" } }));
+            return Json(
+                json!({ "Response": { "Domain": { "Name": "example.com" }, "RequestId": "r1" } }),
+            );
         }
         return Json(json!({
             "Response": {
@@ -143,7 +150,10 @@ async fn dnspod_presents_reuses_and_cleans_up_txt_record() {
         .with_endpoint(endpoint)
         .unwrap();
 
-    let record = dns.present("app.example.com", "challenge-token").await.unwrap();
+    let record = dns
+        .present("app.example.com", "challenge-token")
+        .await
+        .unwrap();
     assert_eq!(record.zone, "example.com");
     assert_eq!(record.fqdn, "_acme-challenge.app.example.com");
     assert_eq!(record.record_id, "456");
@@ -153,7 +163,10 @@ async fn dnspod_presents_reuses_and_cleans_up_txt_record() {
     dns.cleanup(&record).await.unwrap();
 
     let requests = seen.requests.lock().unwrap().clone();
-    let actions: Vec<&str> = requests.iter().map(|(action, _, _)| action.as_str()).collect();
+    let actions: Vec<&str> = requests
+        .iter()
+        .map(|(action, _, _)| action.as_str())
+        .collect();
     // 先探测 app.example.com（不存在）再探测 example.com，然后查、建、删
     assert_eq!(
         actions,
@@ -165,13 +178,19 @@ async fn dnspod_presents_reuses_and_cleans_up_txt_record() {
             "DeleteRecord"
         ]
     );
-    let create = requests.iter().find(|(action, _, _)| action == "CreateRecord").unwrap();
+    let create = requests
+        .iter()
+        .find(|(action, _, _)| action == "CreateRecord")
+        .unwrap();
     assert_eq!(create.2["Domain"], "example.com");
     assert_eq!(create.2["SubDomain"], "_acme-challenge.app");
     assert_eq!(create.2["RecordType"], "TXT");
     assert_eq!(create.2["Value"], "challenge-token");
     assert_eq!(create.2["TTL"], 600);
-    let delete = requests.iter().find(|(action, _, _)| action == "DeleteRecord").unwrap();
+    let delete = requests
+        .iter()
+        .find(|(action, _, _)| action == "DeleteRecord")
+        .unwrap();
     assert_eq!(delete.2["Domain"], "example.com");
     assert_eq!(delete.2["RecordId"], 456);
 
@@ -188,7 +207,12 @@ async fn dnspod_presents_reuses_and_cleans_up_txt_record() {
         .collect();
     assert_eq!(
         actions,
-        vec!["DescribeDomain", "DescribeDomain", "DescribeRecordList", "CreateRecord"]
+        vec![
+            "DescribeDomain",
+            "DescribeDomain",
+            "DescribeRecordList",
+            "CreateRecord"
+        ]
     );
 }
 
@@ -217,7 +241,13 @@ async fn aliyun_deployer_updates_cdn_and_slb() {
     assert!(msg.contains("static.example.com"));
 
     let msg = deployer
-        .deploy_slb("cn-hangzhou", "lb-abc", 443, "CERT-PEM-DATA", "KEY-PEM-DATA")
+        .deploy_slb(
+            "cn-hangzhou",
+            "lb-abc",
+            443,
+            "CERT-PEM-DATA",
+            "KEY-PEM-DATA",
+        )
         .await
         .unwrap();
     assert!(msg.contains("cert-ali-123"));
@@ -263,13 +293,22 @@ async fn tencent_deployer_updates_cdn_and_clb() {
     assert!(msg.contains("static.example.com"));
 
     let msg = deployer
-        .deploy_clb("ap-guangzhou", "lb-tx", "lbl-tx", "CERT-PEM-DATA", "KEY-PEM-DATA")
+        .deploy_clb(
+            "ap-guangzhou",
+            "lb-tx",
+            "lbl-tx",
+            "CERT-PEM-DATA",
+            "KEY-PEM-DATA",
+        )
         .await
         .unwrap();
     assert!(msg.contains("cert-tx-123"));
 
     let requests = seen.requests.lock().unwrap().clone();
-    let actions: Vec<&str> = requests.iter().map(|(action, _, _)| action.as_str()).collect();
+    let actions: Vec<&str> = requests
+        .iter()
+        .map(|(action, _, _)| action.as_str())
+        .collect();
     assert_eq!(
         actions,
         vec!["UpdateCertificate", "UploadCertificate", "ModifyListener"]
@@ -288,12 +327,22 @@ async fn tencent_deployer_updates_cdn_and_clb() {
 async fn default_deployer_reports_missing_credentials() {
     let deployer = DefaultCloudDeployer::new(CloudCredentials::default());
     let err = deployer
-        .deploy(KIND_ALIYUN_CDN, &json!({"domain":"a.example.com"}), "c", "k")
+        .deploy(
+            KIND_ALIYUN_CDN,
+            &json!({"domain":"a.example.com"}),
+            "c",
+            "k",
+        )
         .await
         .unwrap_err();
     assert!(err.contains("系统设置") && err.contains("阿里云"), "{err}");
     let err = deployer
-        .deploy(KIND_TENCENT_CDN, &json!({"domain":"a.example.com"}), "c", "k")
+        .deploy(
+            KIND_TENCENT_CDN,
+            &json!({"domain":"a.example.com"}),
+            "c",
+            "k",
+        )
         .await
         .unwrap_err();
     assert!(err.contains("系统设置") && err.contains("腾讯云"), "{err}");
@@ -401,8 +450,16 @@ async fn deploy_manager_syncs_enabled_targets_and_records_results() {
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert!(events.iter().any(|(level, msg)| level == "info" && msg.contains("证书已同步到阿里云 CDN")));
-    assert!(events.iter().any(|(level, msg)| level == "error" && msg.contains("证书同步失败：腾讯云 CLB")));
+    assert!(
+        events
+            .iter()
+            .any(|(level, msg)| level == "info" && msg.contains("证书已同步到阿里云 CDN"))
+    );
+    assert!(
+        events
+            .iter()
+            .any(|(level, msg)| level == "error" && msg.contains("证书同步失败：腾讯云 CLB"))
+    );
     for (_, message) in &events {
         assert!(!message.contains("CERT-PEM"));
         assert!(!message.contains("KEY-PEM"));
@@ -410,7 +467,12 @@ async fn deploy_manager_syncs_enabled_targets_and_records_results() {
 
     // 删除域名时同步目标一并清理
     domains::delete(&pool, domain_id).await.unwrap();
-    assert!(deploy::list_for_domain(&pool, domain_id).await.unwrap().is_empty());
+    assert!(
+        deploy::list_for_domain(&pool, domain_id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -458,10 +520,11 @@ impl CloudDeployer for RecordingDeployer {
         cert_pem: &str,
         key_pem: &str,
     ) -> Result<String, String> {
-        self.calls
-            .lock()
-            .unwrap()
-            .push((kind.to_string(), cert_pem.to_string(), key_pem.to_string()));
+        self.calls.lock().unwrap().push((
+            kind.to_string(),
+            cert_pem.to_string(),
+            key_pem.to_string(),
+        ));
         Ok("已上传".into())
     }
 }
@@ -525,11 +588,8 @@ async fn certificate_issue_success_automatically_syncs_deploy_targets() {
     let deployer = Arc::new(RecordingDeployer {
         calls: Mutex::new(Vec::new()),
     });
-    let manager = DeployManager::with_deployer(
-        pool.clone(),
-        Arc::new(config.clone()),
-        deployer.clone(),
-    );
+    let manager =
+        DeployManager::with_deployer(pool.clone(), Arc::new(config.clone()), deployer.clone());
     let state = AppState::with_provider_and_deployer(
         config.clone(),
         pool.clone(),
@@ -538,7 +598,11 @@ async fn certificate_issue_success_automatically_syncs_deploy_targets() {
     )
     .unwrap();
 
-    let issued = state.certs.issue_domain(domain_id).await.expect("签发应成功");
+    let issued = state
+        .certs
+        .issue_domain(domain_id)
+        .await
+        .expect("签发应成功");
     assert!(issued.sans.contains(&"sync.example.com".to_string()));
 
     {
@@ -558,9 +622,11 @@ async fn certificate_issue_success_automatically_syncs_deploy_targets() {
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert!(events
-        .iter()
-        .any(|(level, msg)| level == "info" && msg.contains("证书已同步到阿里云 CDN")));
+    assert!(
+        events
+            .iter()
+            .any(|(level, msg)| level == "info" && msg.contains("证书已同步到阿里云 CDN"))
+    );
     for (_, message) in &events {
         assert!(!message.contains("PRIVATE KEY"));
         assert!(!message.contains("BEGIN CERTIFICATE"));

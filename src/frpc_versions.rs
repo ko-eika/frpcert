@@ -65,9 +65,7 @@ pub fn normalize_version(raw: &str) -> Result<String, String> {
         if part.is_empty() || part.len() > 6 || !part.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(format!("版本号格式应为 x.y.z（例如 0.68.0）：{raw}"));
         }
-        *slot = part
-            .parse()
-            .map_err(|_| format!("版本号数值过大：{raw}"))?;
+        *slot = part.parse().map_err(|_| format!("版本号数值过大：{raw}"))?;
     }
     Ok(format!("{}.{}.{}", nums[0], nums[1], nums[2]))
 }
@@ -93,9 +91,7 @@ pub fn installed_versions(data_dir: &Path) -> Vec<String> {
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
             let version = normalize_version(&name).ok()?;
-            managed_bin(data_dir, &version)
-                .is_file()
-                .then_some(version)
+            managed_bin(data_dir, &version).is_file().then_some(version)
         })
         .collect();
     versions.sort_by_key(|v| std::cmp::Reverse(version_key(v)));
@@ -109,8 +105,7 @@ pub fn installed_versions(data_dir: &Path) -> Vec<String> {
 ///   由调用方如实报告「未安装 / 文件缺失」，不会悄悄换成别的版本）；
 /// - 空值 / 非法值：回落到内置默认版本 `DEFAULT_FRPC_VERSION` 的托管路径。
 pub fn resolve_bin(config: &Config, selection: &str) -> PathBuf {
-    let version =
-        normalize_version(selection).unwrap_or_else(|_| DEFAULT_FRPC_VERSION.to_string());
+    let version = normalize_version(selection).unwrap_or_else(|_| DEFAULT_FRPC_VERSION.to_string());
     managed_bin(&config.data_dir, &version)
 }
 
@@ -121,7 +116,11 @@ pub fn platform_triplet() -> Result<(String, String), String> {
     let os = match std::env::consts::OS {
         "linux" => "linux",
         "macos" => "darwin",
-        other => return Err(format!("不支持自动下载的平台：{other}（仅支持 Linux / macOS）")),
+        other => {
+            return Err(format!(
+                "不支持自动下载的平台：{other}（仅支持 Linux / macOS）"
+            ));
+        }
     };
     let arch = match std::env::consts::ARCH {
         "x86_64" => "amd64",
@@ -142,10 +141,8 @@ pub fn checksum_for(checksums_text: &str, asset: &str) -> Option<String> {
         let mut parts = line.split_whitespace();
         let hash = parts.next()?;
         let name = parts.next()?.trim_start_matches('*');
-        (name == asset
-            && hash.len() == 64
-            && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .then(|| hash.to_ascii_lowercase())
+        (name == asset && hash.len() == 64 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            .then(|| hash.to_ascii_lowercase())
     })
 }
 
@@ -337,7 +334,9 @@ pub fn resolve_source(raw: &str) -> ResolvedSource {
             return ResolvedSource {
                 raw: base.to_string(),
                 download_base: format!("{page}/download"),
-                releases_api: Some(format!("https://api.github.com/repos/{owner}/{repo}/releases")),
+                releases_api: Some(format!(
+                    "https://api.github.com/repos/{owner}/{repo}/releases"
+                )),
                 page_url: Some(page),
             };
         }
@@ -363,7 +362,9 @@ pub fn resolve_source(raw: &str) -> ResolvedSource {
             return ResolvedSource {
                 raw: base.to_string(),
                 download_base: format!("{page}/download"),
-                releases_api: Some(format!("https://api.github.com/repos/{owner}/{repo}/releases")),
+                releases_api: Some(format!(
+                    "https://api.github.com/repos/{owner}/{repo}/releases"
+                )),
                 page_url: Some(page),
             };
         }
@@ -382,7 +383,10 @@ pub fn resolve_source(raw: &str) -> ResolvedSource {
 /// 源在界面/默认值里展示的规范形态：GitHub 源展示为 `.../releases`，其它原样返回。
 pub fn source_display(raw: &str) -> String {
     match resolve_source(raw) {
-        ResolvedSource { page_url: Some(page), .. } => page,
+        ResolvedSource {
+            page_url: Some(page),
+            ..
+        } => page,
         ResolvedSource { raw, .. } => raw,
     }
 }
@@ -406,8 +410,12 @@ pub async fn download_and_install(
     version: &str,
     base_url: &str,
 ) -> Result<PathBuf, String> {
-    download_and_install_from_sources(data_dir, version, std::slice::from_ref(&base_url.to_string()))
-        .await
+    download_and_install_from_sources(
+        data_dir,
+        version,
+        std::slice::from_ref(&base_url.to_string()),
+    )
+    .await
 }
 
 /// 按顺序尝试多个下载源：前一个失败自动换下一个；全部失败时返回汇总原因（单源时保留原始错误）。
@@ -469,11 +477,12 @@ async fn download_from_source(
     let asset_url = format!("{base}/v{version}/{asset}");
     let client = http_client()?;
 
-    let response = client
-        .get(&checksums_url)
-        .send()
-        .await
-        .map_err(|err| format!("下载校验文件失败（{checksums_url}）：{}", describe_error(&err)))?;
+    let response = client.get(&checksums_url).send().await.map_err(|err| {
+        format!(
+            "下载校验文件失败（{checksums_url}）：{}",
+            describe_error(&err)
+        )
+    })?;
     if !response.status().is_success() {
         return Err(format!(
             "下载校验文件失败（{checksums_url}）：HTTP {}",
@@ -525,8 +534,8 @@ async fn download_from_source(
 
 /// 解析 GitHub releases API 响应：取 `tag_name`，跳过 draft / prerelease / 非 `x.y.z` 标签，按版本降序去重。
 pub fn parse_github_releases(body: &str) -> Result<Vec<String>, String> {
-    let value: serde_json::Value =
-        serde_json::from_str(body).map_err(|err| format!("解析 GitHub releases 响应失败：{err}"))?;
+    let value: serde_json::Value = serde_json::from_str(body)
+        .map_err(|err| format!("解析 GitHub releases 响应失败：{err}"))?;
     let items = value
         .as_array()
         .ok_or_else(|| "GitHub releases 响应不是数组".to_string())?;
@@ -535,7 +544,11 @@ pub fn parse_github_releases(body: &str) -> Result<Vec<String>, String> {
         if item.get("draft").and_then(|v| v.as_bool()).unwrap_or(false) {
             continue;
         }
-        if item.get("prerelease").and_then(|v| v.as_bool()).unwrap_or(false) {
+        if item
+            .get("prerelease")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
             continue;
         }
         let Some(tag) = item.get("tag_name").and_then(|v| v.as_str()) else {
@@ -758,15 +771,33 @@ mod tests {
         assert_eq!(normalize_version("0.68.0").unwrap(), "0.68.0");
         assert_eq!(normalize_version(" v0.68.0 ").unwrap(), "0.68.0");
         assert_eq!(normalize_version("0.61.02").unwrap(), "0.61.2");
-        for bad in ["", "env", "0.68", "0.68.0.1", "0.68.", ".68.0", "../etc", "0.68.0-rc1", "a.b.c", "0.68.0/x", "0.68.0\n1"] {
+        for bad in [
+            "",
+            "env",
+            "0.68",
+            "0.68.0.1",
+            "0.68.",
+            ".68.0",
+            "../etc",
+            "0.68.0-rc1",
+            "a.b.c",
+            "0.68.0/x",
+            "0.68.0\n1",
+        ] {
             assert!(normalize_version(bad).is_err(), "应拒绝 {bad:?}");
         }
     }
 
     #[test]
     fn asset_name_matches_official_release_naming() {
-        assert_eq!(asset_name("0.68.0", "darwin", "arm64"), "frp_0.68.0_darwin_arm64.tar.gz");
-        assert_eq!(asset_name("0.68.0", "linux", "amd64"), "frp_0.68.0_linux_amd64.tar.gz");
+        assert_eq!(
+            asset_name("0.68.0", "darwin", "arm64"),
+            "frp_0.68.0_darwin_arm64.tar.gz"
+        );
+        assert_eq!(
+            asset_name("0.68.0", "linux", "amd64"),
+            "frp_0.68.0_linux_amd64.tar.gz"
+        );
         let (os, arch) = platform_triplet().unwrap();
         assert!(!os.is_empty() && !arch.is_empty());
     }
@@ -780,7 +811,13 @@ mod tests {
             Some("9f344774971dfb9ae90ee1f633de68d1755c98510227a67289ec78081fc5c8fa")
         );
         assert_eq!(checksum_for(text, "frp_0.68.0_linux_amd64.tar.gz"), None);
-        assert_eq!(checksum_for("bad  frp_0.68.0_linux_amd64.tar.gz", "frp_0.68.0_linux_amd64.tar.gz"), None);
+        assert_eq!(
+            checksum_for(
+                "bad  frp_0.68.0_linux_amd64.tar.gz",
+                "frp_0.68.0_linux_amd64.tar.gz"
+            ),
+            None
+        );
         assert_eq!(checksum_for("*abc", "abc"), None);
     }
 
@@ -798,7 +835,13 @@ mod tests {
         let mut header = tar::Header::new_gnu();
         header.set_size(3);
         header.set_cksum();
-        builder.append_data(&mut header, "frp_0.68.0_darwin_arm64/README.md", &b"hey"[..]).unwrap();
+        builder
+            .append_data(
+                &mut header,
+                "frp_0.68.0_darwin_arm64/README.md",
+                &b"hey"[..],
+            )
+            .unwrap();
         let tar_bytes = builder.into_inner().unwrap();
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
         std::io::Write::write_all(&mut encoder, &tar_bytes).unwrap();
@@ -821,9 +864,21 @@ mod tests {
             parse_github_releases(body).unwrap(),
             vec!["0.68.0".to_string(), "0.61.2".to_string()]
         );
-        assert!(parse_github_releases("[]").unwrap_err().contains("没有可用的正式版本"));
-        assert!(parse_github_releases("{}").unwrap_err().contains("不是数组"));
-        assert!(parse_github_releases("not json").unwrap_err().contains("解析"));
+        assert!(
+            parse_github_releases("[]")
+                .unwrap_err()
+                .contains("没有可用的正式版本")
+        );
+        assert!(
+            parse_github_releases("{}")
+                .unwrap_err()
+                .contains("不是数组")
+        );
+        assert!(
+            parse_github_releases("not json")
+                .unwrap_err()
+                .contains("解析")
+        );
     }
 
     #[test]
@@ -840,7 +895,11 @@ mod tests {
         std::fs::create_dir_all(root.join("junk")).unwrap();
         assert_eq!(
             installed_versions(dir.path()),
-            vec!["0.68.0".to_string(), "0.61.2".to_string(), "0.58.1".to_string()]
+            vec![
+                "0.68.0".to_string(),
+                "0.61.2".to_string(),
+                "0.58.1".to_string()
+            ]
         );
     }
 
@@ -871,8 +930,7 @@ mod tests {
         ] {
             let r = resolve_source(raw);
             assert_eq!(
-                r.download_base,
-                "https://github.com/fatedier/frp/releases/download",
+                r.download_base, "https://github.com/fatedier/frp/releases/download",
                 "{raw}"
             );
             assert_eq!(
@@ -883,7 +941,8 @@ mod tests {
         }
 
         // 镜像 / 加速前缀（gh-proxy 形式）：下载前缀保留前缀，API 仍指向官方 api.github.com
-        let resolved = resolve_source("https://gh-proxy.com/https://github.com/fatedier/frp/releases");
+        let resolved =
+            resolve_source("https://gh-proxy.com/https://github.com/fatedier/frp/releases");
         assert_eq!(
             resolved.download_base,
             "https://gh-proxy.com/https://github.com/fatedier/frp/releases/download"
@@ -909,7 +968,10 @@ mod tests {
         let resolved = resolve_source("http://127.0.0.1:8077/");
         assert_eq!(resolved.download_base, "http://127.0.0.1:8077");
         assert_eq!(resolved.releases_api, None);
-        assert_eq!(source_display("http://127.0.0.1:8077/"), "http://127.0.0.1:8077");
+        assert_eq!(
+            source_display("http://127.0.0.1:8077/"),
+            "http://127.0.0.1:8077"
+        );
 
         // 空串
         let resolved = resolve_source("  ");
@@ -918,10 +980,16 @@ mod tests {
         // 伪造的 github 域名不应被识别
         let resolved = resolve_source("https://mygithub.com/fatedier/frp/releases");
         assert_eq!(resolved.releases_api, None);
-        assert_eq!(resolved.download_base, "https://mygithub.com/fatedier/frp/releases");
+        assert_eq!(
+            resolved.download_base,
+            "https://mygithub.com/fatedier/frp/releases"
+        );
 
         // 官方默认下载前缀展示为 releases 地址
-        assert_eq!(source_display(DEFAULT_FRP_DOWNLOAD_BASE), "https://github.com/fatedier/frp/releases");
+        assert_eq!(
+            source_display(DEFAULT_FRP_DOWNLOAD_BASE),
+            "https://github.com/fatedier/frp/releases"
+        );
 
         // 从源列表推导 API（保序去重；非 GitHub 源跳过）
         let apis = releases_apis_from_sources(&[
@@ -929,7 +997,10 @@ mod tests {
             "https://gh-proxy.com/https://github.com/fatedier/frp/releases".to_string(),
             "https://github.com/fatedier/frp".to_string(),
         ]);
-        assert_eq!(apis, vec!["https://api.github.com/repos/fatedier/frp/releases".to_string()]);
+        assert_eq!(
+            apis,
+            vec!["https://api.github.com/repos/fatedier/frp/releases".to_string()]
+        );
         assert!(releases_apis_from_sources(&["http://127.0.0.1:1".to_string()]).is_empty());
     }
 }

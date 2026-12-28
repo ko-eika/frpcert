@@ -8,7 +8,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use sqlx::FromRow;
 
-use super::{AppState, ApiError, Authed, VERSION};
+use super::{ApiError, AppState, Authed, VERSION};
 use crate::events::{self, EventRow};
 use crate::frpc::FrpcStatus;
 

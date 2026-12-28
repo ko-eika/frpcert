@@ -134,7 +134,12 @@ pub fn cert_dir(data_dir: &Path, domain: &str) -> PathBuf {
 ///
 /// 优先从 `<data_dir>/certs/<domain>/cert.pem` 解析（证书文件是真实来源），
 /// 没有文件时回落到数据库里的 `cert_not_after`。
-pub fn cert_info(row: &DomainRow, data_dir: &Path, renew_days: i64, now: DateTime<Utc>) -> CertInfo {
+pub fn cert_info(
+    row: &DomainRow,
+    data_dir: &Path,
+    renew_days: i64,
+    now: DateTime<Utc>,
+) -> CertInfo {
     let mut info = CertInfo {
         last_error: row.last_error.clone().filter(|err| !err.is_empty()),
         last_renew_at: row.last_renew_at.clone(),
@@ -291,10 +296,12 @@ pub fn validate_local_addr(raw: &str) -> Result<String, String> {
         return Err("后端地址不能为空".into());
     }
     if value.contains("://") || value.contains('/') {
-        return Err(format!("后端地址应为 host:port 形式（不带协议和路径）：{raw}"));
+        return Err(format!(
+            "后端地址应为 host:port 形式（不带协议和路径）：{raw}"
+        ));
     }
-    let (host, port_str) = split_host_port(value)
-        .ok_or_else(|| format!("后端地址应为 host:port 形式：{raw}"))?;
+    let (host, port_str) =
+        split_host_port(value).ok_or_else(|| format!("后端地址应为 host:port 形式：{raw}"))?;
     let port: u16 = port_str
         .parse()
         .map_err(|_| format!("端口不合法（应为 1..=65535）：{raw}"))?;
@@ -371,7 +378,10 @@ pub async fn get(db: &SqlitePool, id: i64) -> Result<Option<DomainRow>, sqlx::Er
     .await
 }
 
-pub async fn find_by_domain(db: &SqlitePool, domain: &str) -> Result<Option<DomainRow>, sqlx::Error> {
+pub async fn find_by_domain(
+    db: &SqlitePool,
+    domain: &str,
+) -> Result<Option<DomainRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT id, domain, extra_domains, proxy_name, dns_provider, local_addr, host_header_rewrite, enabled, \
          cert_source, cert_not_after, last_renew_at, last_error, created_at, updated_at \
@@ -516,11 +526,13 @@ pub async fn record_uploaded(
 
 /// 切回自动签发：只改来源并清空错误，随后由调用方触发签发。
 pub async fn mark_acme(db: &SqlitePool, id: i64) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE domains SET cert_source = 'acme', last_error = NULL, updated_at = ? WHERE id = ?")
-        .bind(crate::db::now_iso())
-        .bind(id)
-        .execute(db)
-        .await?;
+    sqlx::query(
+        "UPDATE domains SET cert_source = 'acme', last_error = NULL, updated_at = ? WHERE id = ?",
+    )
+    .bind(crate::db::now_iso())
+    .bind(id)
+    .execute(db)
+    .await?;
     Ok(())
 }
 
@@ -546,8 +558,14 @@ mod tests {
 
     #[test]
     fn local_addr_accepts_host_port_forms() {
-        assert_eq!(validate_local_addr("127.0.0.1:8080").unwrap(), "127.0.0.1:8080");
-        assert_eq!(validate_local_addr(" localhost:80 ").unwrap(), "localhost:80");
+        assert_eq!(
+            validate_local_addr("127.0.0.1:8080").unwrap(),
+            "127.0.0.1:8080"
+        );
+        assert_eq!(
+            validate_local_addr(" localhost:80 ").unwrap(),
+            "localhost:80"
+        );
         assert_eq!(
             validate_local_addr("backend.internal:3000").unwrap(),
             "backend.internal:3000"
@@ -577,7 +595,11 @@ mod tests {
 
     #[test]
     fn extra_domains_normalized_and_deduped() {
-        let extra = normalize_extra_domains("*.Example.com, app.example.com, , *.example.com", "app.example.com").unwrap();
+        let extra = normalize_extra_domains(
+            "*.Example.com, app.example.com, , *.example.com",
+            "app.example.com",
+        )
+        .unwrap();
         // 主域名不出现在附加列表里，重复项去掉
         assert_eq!(extra, "*.example.com");
         assert_eq!(normalize_extra_domains("", "app.example.com").unwrap(), "");
@@ -587,8 +609,14 @@ mod tests {
     #[test]
     fn host_header_rewrite_validation() {
         assert_eq!(validate_host_header_rewrite("").unwrap(), "");
-        assert_eq!(validate_host_header_rewrite("App.Internal").unwrap(), "app.internal");
-        assert_eq!(validate_host_header_rewrite("localhost:8080").unwrap(), "localhost:8080");
+        assert_eq!(
+            validate_host_header_rewrite("App.Internal").unwrap(),
+            "app.internal"
+        );
+        assert_eq!(
+            validate_host_header_rewrite("localhost:8080").unwrap(),
+            "localhost:8080"
+        );
         assert!(validate_host_header_rewrite("bad host").is_err());
         assert!(validate_host_header_rewrite("a/b").is_err());
     }
@@ -601,7 +629,10 @@ mod tests {
         assert_eq!(normalize_proxy_name("web-3", Some(3)).unwrap(), "");
         // 自定义名称
         assert_eq!(normalize_proxy_name(" blog ", Some(3)).unwrap(), "blog");
-        assert_eq!(normalize_proxy_name("app_1.ssl", None).unwrap(), "app_1.ssl");
+        assert_eq!(
+            normalize_proxy_name("app_1.ssl", None).unwrap(),
+            "app_1.ssl"
+        );
         // 其他域名的默认名 / 非法字符 / 过长 → 拒绝
         assert!(normalize_proxy_name("web-4", Some(3)).is_err());
         assert!(normalize_proxy_name("web-1", None).is_err());
@@ -652,8 +683,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let now = DateTime::from_timestamp(1_800_000_000, 0).unwrap();
         let iso = |days: i64| {
-            (now + chrono::Duration::days(days))
-                .to_rfc3339_opts(SecondsFormat::Secs, true)
+            (now + chrono::Duration::days(days)).to_rfc3339_opts(SecondsFormat::Secs, true)
         };
 
         let missing = cert_info(&row(None, None), dir.path(), 30, now);

@@ -280,12 +280,12 @@ pub fn parse_config_text(content: &str) -> Result<ParsedFrpcConfig, String> {
     }
     let server_port = match int_field(&root, "serverPort", "serverPort")? {
         None => settings::DEFAULT_FRPS_PORT,
-        Some(value) => u16::try_from(value)
-            .map_err(|_| "serverPort 应在 1..=65535 之间".to_string())?,
+        Some(value) => {
+            u16::try_from(value).map_err(|_| "serverPort 应在 1..=65535 之间".to_string())?
+        }
     };
     let server_port = settings::validate_port(server_port)?;
-    let login_fail_exit =
-        bool_field(&root, "loginFailExit", "loginFailExit")?.unwrap_or(false);
+    let login_fail_exit = bool_field(&root, "loginFailExit", "loginFailExit")?.unwrap_or(false);
     let frpc_user = settings::validate_frpc_user(&string_or(&root, "user", "user", "")?)?;
 
     let empty = Table::new();
@@ -323,8 +323,8 @@ pub fn parse_config_text(content: &str) -> Result<ParsedFrpcConfig, String> {
         int_field(transport, "poolCount", "transport.poolCount")?
             .unwrap_or(settings::DEFAULT_TRANSPORT_POOL_COUNT),
     )?;
-    let transport_tcp_mux =
-        bool_field(transport, "tcpMux", "transport.tcpMux")?.unwrap_or(settings::DEFAULT_TRANSPORT_TCP_MUX);
+    let transport_tcp_mux = bool_field(transport, "tcpMux", "transport.tcpMux")?
+        .unwrap_or(settings::DEFAULT_TRANSPORT_TCP_MUX);
     let transport_heartbeat_interval = settings::validate_heartbeat_interval(
         int_field(
             transport,
@@ -334,12 +334,8 @@ pub fn parse_config_text(content: &str) -> Result<ParsedFrpcConfig, String> {
         .unwrap_or(settings::DEFAULT_HEARTBEAT_INTERVAL),
     )?;
     let transport_heartbeat_timeout = settings::validate_heartbeat_timeout(
-        int_field(
-            transport,
-            "heartbeatTimeout",
-            "transport.heartbeatTimeout",
-        )?
-        .unwrap_or(settings::DEFAULT_HEARTBEAT_TIMEOUT),
+        int_field(transport, "heartbeatTimeout", "transport.heartbeatTimeout")?
+            .unwrap_or(settings::DEFAULT_HEARTBEAT_TIMEOUT),
     )?;
     let tls = table_field(transport, "tls", "transport.tls", &empty)?;
     reject_unknown_keys(tls, TLS_KEYS, "transport.tls")?;
@@ -354,21 +350,13 @@ pub fn parse_config_text(content: &str) -> Result<ParsedFrpcConfig, String> {
         "log.level",
         settings::DEFAULT_LOG_LEVEL,
     )?)?;
-    let log_to = settings::validate_log_to(&string_or(
-        log,
-        "to",
-        "log.to",
-        settings::DEFAULT_LOG_TO,
-    )?)?;
+    let log_to =
+        settings::validate_log_to(&string_or(log, "to", "log.to", settings::DEFAULT_LOG_TO)?)?;
     let log_max_days = settings::validate_log_max_days(
         int_field(log, "maxDays", "log.maxDays")?.unwrap_or(settings::DEFAULT_LOG_MAX_DAYS),
     )?;
-    let log_disable_print_color = bool_field(
-        log,
-        "disablePrintColor",
-        "log.disablePrintColor",
-    )?
-    .unwrap_or(settings::DEFAULT_LOG_DISABLE_PRINT_COLOR);
+    let log_disable_print_color = bool_field(log, "disablePrintColor", "log.disablePrintColor")?
+        .unwrap_or(settings::DEFAULT_LOG_DISABLE_PRINT_COLOR);
 
     let mut proxies = Vec::new();
     if let Some(value) = root.get("proxies") {
@@ -431,7 +419,8 @@ pub fn expected_managed_proxies_with_nginx(
     nginx_routes: &std::collections::HashMap<String, u16>,
     data_dir: &std::path::Path,
 ) -> Vec<Table> {
-    let rendered = crate::frpc::render_config_with_nginx(settings, domains, &[], nginx_routes, data_dir);
+    let rendered =
+        crate::frpc::render_config_with_nginx(settings, domains, &[], nginx_routes, data_dir);
     parse_config_text(&rendered.toml)
         .map(|parsed| {
             parsed
@@ -508,7 +497,8 @@ mod tests {
         settings.frpc_log_max_days = 7;
         settings.frpc_log_disable_print_color = true;
 
-        let rendered = crate::frpc::render_config(&settings, &[], &[], Path::new("/tmp/frp-cert-test"));
+        let rendered =
+            crate::frpc::render_config(&settings, &[], &[], Path::new("/tmp/frp-cert-test"));
         let parsed = parse_config_text(&rendered.toml).unwrap();
         assert_eq!(parsed.token, TokenField::Value("existing-token".into()));
         assert!(parsed.warnings.is_empty(), "{:?}", parsed.warnings);
@@ -603,7 +593,11 @@ log.level = "debug"
         assert_eq!(parsed.log_level, "info");
         assert_eq!(parsed.token, TokenField::Absent);
         assert_eq!(parsed.warnings.len(), 1);
-        assert!(parsed.warnings[0].contains("没有 auth.token"), "{:?}", parsed.warnings);
+        assert!(
+            parsed.warnings[0].contains("没有 auth.token"),
+            "{:?}",
+            parsed.warnings
+        );
 
         let current = base_settings();
         let (next, changed, token_updated) = parsed.apply_to(&current);
@@ -676,12 +670,20 @@ keyPath = "/data/certs/a.example.com/privkey.pem"
             .iter()
             .map(|proxy| proxy.value.clone())
             .collect();
-        assert!(parsed.managed_proxy_warning(&expected, &no_names()).is_none());
+        assert!(
+            parsed
+                .managed_proxy_warning(&expected, &no_names())
+                .is_none()
+        );
 
         // 顺序无关
         let mut reversed = expected.clone();
         reversed.reverse();
-        assert!(parsed.managed_proxy_warning(&reversed, &no_names()).is_none());
+        assert!(
+            parsed
+                .managed_proxy_warning(&reversed, &no_names())
+                .is_none()
+        );
 
         // 任一字段变化（例如 localAddr 或证书路径）都应提示
         let mut changed_addr = expected.clone();
@@ -689,11 +691,10 @@ keyPath = "/data/certs/a.example.com/privkey.pem"
             .get_mut("plugin")
             .and_then(Value::as_table_mut)
             .unwrap()
-            .insert(
-                "localAddr".into(),
-                Value::String("127.0.0.1:9999".into()),
-            );
-        let warning = parsed.managed_proxy_warning(&changed_addr, &no_names()).unwrap();
+            .insert("localAddr".into(), Value::String("127.0.0.1:9999".into()));
+        let warning = parsed
+            .managed_proxy_warning(&changed_addr, &no_names())
+            .unwrap();
         assert!(warning.contains("[[proxies]]"), "{warning}");
         assert!(warning.contains("2 个代理"), "{warning}");
 
@@ -703,9 +704,15 @@ keyPath = "/data/certs/a.example.com/privkey.pem"
             .and_then(Value::as_table_mut)
             .unwrap()
             .insert("crtPath".into(), Value::String("/etc/other.pem".into()));
-        assert!(parsed.managed_proxy_warning(&changed_cert, &no_names()).is_some());
+        assert!(
+            parsed
+                .managed_proxy_warning(&changed_cert, &no_names())
+                .is_some()
+        );
 
-        let warning = parsed.managed_proxy_warning(&expected[..1], &no_names()).unwrap();
+        let warning = parsed
+            .managed_proxy_warning(&expected[..1], &no_names())
+            .unwrap();
         assert!(warning.contains("1 个代理"), "{warning}");
         let warning = parsed.managed_proxy_warning(&[], &no_names()).unwrap();
         assert!(warning.contains("0 个代理"), "{warning}");
@@ -760,13 +767,21 @@ remotePort = 25565
         let blocks = parsed.custom_proxy_blocks(&no_names());
         assert_eq!(blocks.len(), 1);
         assert_eq!(blocks[0].name, "minecraft");
-        assert!(blocks[0].block.starts_with("## 我的世界\n[[proxies]]"), "{}", blocks[0].block);
+        assert!(
+            blocks[0].block.starts_with("## 我的世界\n[[proxies]]"),
+            "{}",
+            blocks[0].block
+        );
         // 没有受管代理 → 与空的期望列表一致，不提示
         assert!(parsed.managed_proxy_warning(&[], &no_names()).is_none());
         // 有受管代理期望但配置里没有 → 提示
         let mut expected = Table::new();
         expected.insert("name".into(), Value::String("web-1".into()));
-        assert!(parsed.managed_proxy_warning(&[expected], &no_names()).is_some());
+        assert!(
+            parsed
+                .managed_proxy_warning(&[expected], &no_names())
+                .is_some()
+        );
     }
 
     #[test]
@@ -798,7 +813,11 @@ remotePort = 25565
 
         let mut expected = Table::new();
         expected.insert("name".into(), Value::String("blog".into()));
-        assert!(parsed.managed_proxy_warning(&[expected], &domain_names).is_some());
+        assert!(
+            parsed
+                .managed_proxy_warning(&[expected], &domain_names)
+                .is_some()
+        );
         // 空的域名自定义名称集合下，blog 会被当成自定义代理（用于验证传入集合生效）
         assert_eq!(parsed.custom_proxy_blocks(&no_names()).len(), 2);
     }
@@ -809,19 +828,43 @@ remotePort = 25565
             ("serverAddr = ", "TOML 语法错误"),
             ("serverPort = 7000\n", "缺少 serverAddr"),
             ("", "缺少 serverAddr"),
-            ("serverAddr = \"frps.example.com\"\nfoo = 1\n", "暂不支持的配置项「foo」"),
+            (
+                "serverAddr = \"frps.example.com\"\nfoo = 1\n",
+                "暂不支持的配置项「foo」",
+            ),
             ("serverAddr = \"https://frps.example.com\"\n", "服务器地址"),
-            ("serverAddr = \"frps.example.com\"\nserverPort = 0\n", "端口"),
-            ("serverAddr = \"frps.example.com\"\nserverPort = 70000\n", "serverPort 应在"),
+            (
+                "serverAddr = \"frps.example.com\"\nserverPort = 0\n",
+                "端口",
+            ),
+            (
+                "serverAddr = \"frps.example.com\"\nserverPort = 70000\n",
+                "serverPort 应在",
+            ),
             (
                 "serverAddr = \"frps.example.com\"\nserverPort = \"7000\"\n",
                 "serverPort 应为整数",
             ),
-            ("serverAddr = \"frps.example.com\"\nloginFailExit = \"yes\"\n", "loginFailExit 应为布尔值"),
-            ("serverAddr = \"frps.example.com\"\nuser = \"bad name\"\n", "用户名"),
-            ("serverAddr = \"frps.example.com\"\nauth.method = \"oidc\"\n", "仅支持 auth.method"),
-            ("serverAddr = \"frps.example.com\"\nauth.foo = 1\n", "暂不支持的配置项「auth.foo」"),
-            ("serverAddr = \"frps.example.com\"\nauth.token = 123\n", "auth.token 应为字符串"),
+            (
+                "serverAddr = \"frps.example.com\"\nloginFailExit = \"yes\"\n",
+                "loginFailExit 应为布尔值",
+            ),
+            (
+                "serverAddr = \"frps.example.com\"\nuser = \"bad name\"\n",
+                "用户名",
+            ),
+            (
+                "serverAddr = \"frps.example.com\"\nauth.method = \"oidc\"\n",
+                "仅支持 auth.method",
+            ),
+            (
+                "serverAddr = \"frps.example.com\"\nauth.foo = 1\n",
+                "暂不支持的配置项「auth.foo」",
+            ),
+            (
+                "serverAddr = \"frps.example.com\"\nauth.token = 123\n",
+                "auth.token 应为字符串",
+            ),
             (
                 "serverAddr = \"frps.example.com\"\ntransport.protocol = \"ftp\"\n",
                 "传输协议",
@@ -850,8 +893,14 @@ remotePort = 25565
                 "serverAddr = \"frps.example.com\"\nlog.level = \"verbose\"\n",
                 "日志级别",
             ),
-            ("serverAddr = \"frps.example.com\"\nproxies = \"x\"\n", "proxies 应为数组"),
-            ("serverAddr = \"frps.example.com\"\nproxies = [1]\n", "proxies[0] 应为表"),
+            (
+                "serverAddr = \"frps.example.com\"\nproxies = \"x\"\n",
+                "proxies 应为数组",
+            ),
+            (
+                "serverAddr = \"frps.example.com\"\nproxies = [1]\n",
+                "proxies[0] 应为表",
+            ),
         ];
         for (content, expected) in cases {
             let err = match parse_config_text(content) {

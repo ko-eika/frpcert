@@ -56,10 +56,7 @@ pub fn write_cert_files(out_dir: &Path, chain_pem: &str, key_pem: &str) -> io::R
         ));
     };
     if !key_pem.contains("PRIVATE KEY") {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "私钥内容不合法",
-        ));
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "私钥内容不合法"));
     }
 
     ensure_private_dir(out_dir)?;
@@ -70,7 +67,11 @@ pub fn write_cert_files(out_dir: &Path, chain_pem: &str, key_pem: &str) -> io::R
         chain: out_dir.join("chain.pem"),
     };
     let staged = [
-        (files.fullchain.clone(), chain_pem.as_bytes().to_vec(), 0o644),
+        (
+            files.fullchain.clone(),
+            chain_pem.as_bytes().to_vec(),
+            0o644,
+        ),
         (files.cert.clone(), leaf.as_bytes().to_vec(), 0o644),
         (files.chain.clone(), chain.concat().into_bytes(), 0o644),
         (files.privkey.clone(), key_pem.as_bytes().to_vec(), 0o600),
@@ -388,9 +389,8 @@ pub fn prepare_uploaded_cert(
         // PKCS#1（RSA PRIVATE KEY）：比对模数。
         "RSA PRIVATE KEY" => {
             let key_modulus = rsa_modulus_from_pkcs1(&key_der)?;
-            let cert_modulus = rsa_modulus_from_spki(&cert_spki).map_err(|_| {
-                CertError::Other("证书公钥不是 RSA，无法与 RSA 私钥匹配".into())
-            })?;
+            let cert_modulus = rsa_modulus_from_spki(&cert_spki)
+                .map_err(|_| CertError::Other("证书公钥不是 RSA，无法与 RSA 私钥匹配".into()))?;
             if key_modulus != cert_modulus {
                 return Err(mismatch());
             }
@@ -564,8 +564,18 @@ mod tests {
         fs::write(out.join("fullchain.pem"), "old").unwrap();
 
         assert!(write_cert_files(&out, "", "key").is_err());
-        assert!(write_cert_files(&out, "not a pem", "-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n").is_err());
-        assert_eq!(fs::read_to_string(out.join("fullchain.pem")).unwrap(), "old");
+        assert!(
+            write_cert_files(
+                &out,
+                "not a pem",
+                "-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n"
+            )
+            .is_err()
+        );
+        assert_eq!(
+            fs::read_to_string(out.join("fullchain.pem")).unwrap(),
+            "old"
+        );
     }
 
     #[test]
@@ -590,7 +600,10 @@ mod tests {
     #[test]
     fn parse_leaf_cert_rejects_garbage() {
         assert!(parse_leaf_cert("").is_err());
-        assert!(parse_leaf_cert("-----BEGIN CERTIFICATE-----\nZm9v\n-----END CERTIFICATE-----\n").is_err());
+        assert!(
+            parse_leaf_cert("-----BEGIN CERTIFICATE-----\nZm9v\n-----END CERTIFICATE-----\n")
+                .is_err()
+        );
     }
 
     fn cert_and_key(
@@ -599,7 +612,9 @@ mod tests {
         not_after: (i32, u8, u8),
     ) -> (String, String) {
         let key = KeyPair::generate().unwrap();
-        let mut params = CertificateParams::new(names.iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap();
+        let mut params =
+            CertificateParams::new(names.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+                .unwrap();
         params.not_before = rcgen::date_time_ymd(not_before.0, not_before.1, not_before.2);
         params.not_after = rcgen::date_time_ymd(not_after.0, not_after.1, not_after.2);
         let cert = params.self_signed(&key).unwrap().pem();
@@ -643,8 +658,13 @@ mod tests {
 
     #[test]
     fn prepare_uploaded_cert_accepts_valid_chain_and_wildcard_coverage() {
-        let (leaf, key) = cert_and_key(&["app.example.com", "*.example.com"], (2026, 1, 1), (2027, 12, 1));
-        let (intermediate, _) = cert_and_key(&["intermediate.example.com"], (2026, 1, 1), (2036, 1, 1));
+        let (leaf, key) = cert_and_key(
+            &["app.example.com", "*.example.com"],
+            (2026, 1, 1),
+            (2027, 12, 1),
+        );
+        let (intermediate, _) =
+            cert_and_key(&["intermediate.example.com"], (2026, 1, 1), (2036, 1, 1));
         let chain = format!("{leaf}{intermediate}");
         let expected: Vec<String> = ["app.example.com", "www.example.com", "*.example.com"]
             .iter()
@@ -661,35 +681,59 @@ mod tests {
     fn prepare_uploaded_cert_rejects_mismatched_key() {
         let (leaf, _) = cert_and_key(&["app.example.com"], (2026, 1, 1), (2027, 12, 1));
         let (_, other_key) = cert_and_key(&["app.example.com"], (2026, 1, 1), (2027, 12, 1));
-        let err = prepare_uploaded_cert(&leaf, &other_key, &["app.example.com".to_string()], upload_now())
-            .unwrap_err()
-            .to_string();
+        let err = prepare_uploaded_cert(
+            &leaf,
+            &other_key,
+            &["app.example.com".to_string()],
+            upload_now(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(err.contains("不匹配"), "{err}");
     }
 
     #[test]
     fn prepare_uploaded_cert_rejects_expired_and_uncovered() {
         let (expired, expired_key) = cert_and_key(&["app.example.com"], (2025, 1, 1), (2026, 1, 1));
-        let err = prepare_uploaded_cert(&expired, &expired_key, &["app.example.com".to_string()], upload_now())
-            .unwrap_err()
-            .to_string();
+        let err = prepare_uploaded_cert(
+            &expired,
+            &expired_key,
+            &["app.example.com".to_string()],
+            upload_now(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(err.contains("已过期"), "{err}");
 
-        let (wildcard, wildcard_key) = cert_and_key(&["*.example.com"], (2026, 1, 1), (2027, 12, 1));
+        let (wildcard, wildcard_key) =
+            cert_and_key(&["*.example.com"], (2026, 1, 1), (2027, 12, 1));
         // 泛域名不覆盖 apex，也不覆盖二级子域
         for expected in ["example.com", "a.b.example.com"] {
-            let err = prepare_uploaded_cert(&wildcard, &wildcard_key, &[expected.to_string()], upload_now())
-                .unwrap_err()
-                .to_string();
-            assert!(err.contains("未覆盖") && err.contains(expected), "{expected}: {err}");
+            let err = prepare_uploaded_cert(
+                &wildcard,
+                &wildcard_key,
+                &[expected.to_string()],
+                upload_now(),
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(
+                err.contains("未覆盖") && err.contains(expected),
+                "{expected}: {err}"
+            );
         }
         // 叶子在前时才按第一张校验；若把中间证书放前面，叶子 SAN 对不上应报未覆盖
         let (leaf, leaf_key) = cert_and_key(&["app.example.com"], (2026, 1, 1), (2027, 12, 1));
         let (other, _) = cert_and_key(&["other.example.com"], (2026, 1, 1), (2027, 12, 1));
         let chain = format!("{other}{leaf}");
-        let err = prepare_uploaded_cert(&chain, &leaf_key, &["app.example.com".to_string()], upload_now())
-            .unwrap_err()
-            .to_string();
+        let err = prepare_uploaded_cert(
+            &chain,
+            &leaf_key,
+            &["app.example.com".to_string()],
+            upload_now(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(err.contains("未覆盖") && err.contains("第一张"), "{err}");
     }
 
@@ -739,10 +783,17 @@ mod tests {
         // RSA：PKCS#1 私钥与证书 SPKI 的模数一致（前导 0x00 需忽略）
         let modulus = vec![0x00, 0xAB, 0xCD];
         let exponent = vec![0x01, 0x00, 0x01];
-        let pkcs1 = der_seq(&[der(0x02, &[0x00]), der(0x02, &modulus), der(0x02, &exponent)]);
+        let pkcs1 = der_seq(&[
+            der(0x02, &[0x00]),
+            der(0x02, &modulus),
+            der(0x02, &exponent),
+        ]);
         let rsa_public = der_seq(&[der(0x02, &modulus), der(0x02, &exponent)]);
         let spki = der_seq(&[
-            der_seq(&[der(0x06, &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01])]),
+            der_seq(&[der(
+                0x06,
+                &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01],
+            )]),
             der(0x03, &[&[0x00][..], &rsa_public[..]].concat()),
         ]);
         assert_eq!(rsa_modulus_from_pkcs1(&pkcs1).unwrap(), vec![0xAB, 0xCD]);

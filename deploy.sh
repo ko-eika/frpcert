@@ -7,10 +7,15 @@
 set -e
 cd "$(dirname "$0")"
 
-if [ -f image/Dockerfile ]; then
+if [ -f Dockerfile ]; then
+  # 仓库根：标准多阶段 Dockerfile（从源码构建）
+  BUILD_CONTEXT=.
+elif [ -f image/Dockerfile ]; then
+  # 部署目录：image/ 轻量镜像（预编译二进制）
   BUILD_CONTEXT=./image
 else
-  BUILD_CONTEXT=.
+  echo "找不到 Dockerfile（仓库根标准 Dockerfile 或部署目录 image/Dockerfile）" >&2
+  exit 1
 fi
 
 if [ ! -f .env ]; then

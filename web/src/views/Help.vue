@@ -152,7 +152,7 @@ const envRows: EnvRow[] = [
   { name: 'ADMIN_USER', def: 'admin', desc: '管理员用户名' },
   { name: 'ADMIN_PASSWORD', def: '—', desc: '管理员密码，支持编码前缀（风格同 Spring Security）：{argon2}$argon2id$...（argon2 哈希，推荐，用 frpcert hash-password 生成）、{noop}明文，或直接写明文（启动时现场哈希）' },
   { name: 'SESSION_SECRET', def: '—', desc: '≥32 字节随机串（如 openssl rand -hex 32），用于签名会话 Cookie' },
-  { name: 'LISTEN_ADDR', def: '0.0.0.0:8090', desc: '管理页 / API 监听地址' },
+  { name: 'LISTEN_ADDR', def: '0.0.0.0:8100', desc: '管理页 / API 监听地址' },
   { name: 'DATA_DIR', def: '/data', desc: 'SQLite、证书、frpc.toml、托管 frpc 版本的根目录' },
   { name: 'BASE_PATH', def: '/frpcert', desc: '访问路径前缀，默认挂在 /frpcert 下；设成 / 可挂到根路径' },
   { name: 'TZ', def: 'Asia/Shanghai', desc: '容器内时区（主要影响 frpc 日志时间）' },
@@ -206,7 +206,7 @@ const faqs: FaqItem[] = [
     key: 'base-path',
     q: '怎么把管理页放到子路径（比如 https://panel.example.com/frpcert/）',
     a: [
-      '面板默认就挂在 /frpcert（BASE_PATH 默认值）；想放到别的子路径就在 .env 里改 BASE_PATH 并重启，想挂到根路径设 BASE_PATH=/。nginx 的 location /frpcert/ 里用 proxy_pass http://127.0.0.1:8090;（结尾不要加斜杠）。',
+      '面板默认就挂在 /frpcert（BASE_PATH 默认值）；想放到别的子路径就在 .env 里改 BASE_PATH 并重启，想挂到根路径设 BASE_PATH=/。nginx 的 location /frpcert/ 里用 proxy_pass http://127.0.0.1:8100;（结尾不要加斜杠）。',
       '不要用「剥掉前缀」的写法（proxy_pass 结尾带 /）：前端资源是相对路径，剥掉前缀后页面会去找站点根目录下的 /assets。',
       '完整示例见本页「部署、备份与迁移 → 子路径部署」。',
     ],
@@ -904,7 +904,7 @@ onUnmounted(() => {
             <n-el tag="ul" class="list">
               <n-el tag="li">配置完全由页面上的结构化字段生成（不接受整段原始 nginx.conf 编辑），写入 <n-text code>&lt;DATA_DIR&gt;/nginx/nginx.conf</n-text>（0600，保留 <n-text code>nginx.conf.bak</n-text>），日志在 <n-text code>&lt;DATA_DIR&gt;/nginx/logs/</n-text>。</n-el>
               <n-el tag="li">保存站点 / 端口代理 / HTTP 端口 / 开关时：生成临时配置 → <n-text code>nginx -t</n-text> 校验 → 备份旧文件并原子替换 → <n-text strong>对运行中的 nginx 发送 SIGHUP 平滑重载</n-text>（只替换 worker，旧 worker 把在途请求处理完再退出，因此通过内置 nginx 打开面板时保存配置不会把这次请求切断；只有首次启动、进程已退出或重载失败时才启动新进程）；任一步失败都会回滚到上一份配置与上一个进程，接口返回错误，数据库里的本次修改也会恢复。</n-el>
-              <n-el tag="li">注意：<n-text strong>停用内置 nginx</n-text>、修改 HTTP 监听端口或「重启 Nginx」时仍需要切换入口 / 监听（端口变化时 frpc 会随后改指向新端口），如果当前页面正是经由被停用的 nginx 访问，保存后连接会短暂中断属于正常现象，稍候用新地址 / 8090 端口重新打开即可。</n-el>
+              <n-el tag="li">注意：<n-text strong>停用内置 nginx</n-text>、修改 HTTP 监听端口或「重启 Nginx」时仍需要切换入口 / 监听（端口变化时 frpc 会随后改指向新端口），如果当前页面正是经由被停用的 nginx 访问，保存后连接会短暂中断属于正常现象，稍候用新地址 / 8100 端口重新打开即可。</n-el>
               <n-el tag="li">nginx 进程由守护任务看管：意外退出会按指数退避（500ms → 30s）自动重启；「应用配置」「重启 Nginx」和状态（版本、PID、最近应用、最近退出、重启次数）都在同一个卡片里。</n-el>
               <n-el tag="li">「nginx.conf 预览」显示按当前配置生成的内容与是否已应用；「运行日志」可切换错误日志、访问日志与 TCP 代理日志（最多显示最近 500 行）。</n-el>
               <n-el tag="li">域名改名会同步站点域名；删除域名会级联删除对应站点；修改域名或附加域名后会重新应用 nginx 配置。</n-el>
@@ -966,7 +966,7 @@ read -s "?管理员密码: " PW; printf %s "$PW" | docker run --rm -i frpcert:la
 # 把输出填到 ADMIN_PASSWORD（形如 {argon2}$argon2id$...）；启动后在「系统设置 → 云平台 API 凭证」填写云平台密钥
 ./deploy.sh</n-el>
             <n-el tag="ul" class="list">
-              <n-el tag="li">管理页默认监听 <n-text code>0.0.0.0:8090</n-text>，请用宿主机防火墙限制为内网访问，不要通过 frpc 暴露到公网。</n-el>
+              <n-el tag="li">管理页默认监听 <n-text code>0.0.0.0:8100</n-text>，请用宿主机防火墙限制为内网访问，不要通过 frpc 暴露到公网。</n-el>
               <n-el tag="li">容器使用 <n-text code>--network host</n-text>，这样 frpc 才能访问宿主机上的 <n-text code>127.0.0.1:&lt;端口&gt;</n-text> 后端服务。</n-el>
               <n-el tag="li"><n-text code>deploy.sh</n-text> 构建镜像后用 <n-text code>docker run --env-file</n-text> 启动，容器内环境变量顺序与 <n-text code>.env</n-text> 一致；不要用 docker compose 重建（Compose v2 会随机化环境变量顺序）。</n-el>
               <n-el tag="li">frps 建议留在阿里云 ECS，并配置 <n-text code>vhostHTTPSPort = 443</n-text>，域名 A 记录指向 frps。</n-el>
@@ -974,7 +974,7 @@ read -s "?管理员密码: " PW; printf %s "$PW" | docker run --rm -i frpcert:la
 
             <n-el class="sub-title">子路径部署（同一域名下放多个应用）</n-el>
             <n-el tag="ul" class="list">
-              <n-el tag="li"><n-text code>BASE_PATH</n-text> 默认就是 <n-text code>/frpcert</n-text>，所以面板默认挂在 <n-text code>http://&lt;主机&gt;:8090/frpcert/</n-text>；可在 <n-text code>.env</n-text> 改成别的子路径（可多级，如 <n-text code>/ops/frpcert</n-text>；不能以 <n-text code>/api</n-text> 开头），或设成 <n-text code>/</n-text> 挂到根路径，重启后生效。</n-el>
+              <n-el tag="li"><n-text code>BASE_PATH</n-text> 默认就是 <n-text code>/frpcert</n-text>，所以面板默认挂在 <n-text code>http://&lt;主机&gt;:8100/frpcert/</n-text>；可在 <n-text code>.env</n-text> 改成别的子路径（可多级，如 <n-text code>/ops/frpcert</n-text>；不能以 <n-text code>/api</n-text> 开头），或设成 <n-text code>/</n-text> 挂到根路径，重启后生效。</n-el>
               <n-el tag="li">nginx 用<n-text strong>不带结尾斜杠</n-text>的 <n-text code>proxy_pass</n-text>，把完整路径原样转给 FrpCert；前端资源是相对路径，页面里的 <n-text code>&lt;base href&gt;</n-text> 会由后端自动改写成前缀。</n-el>
               <n-el tag="li">会话 Cookie 的 <n-text code>Path</n-text> 会跟着前缀走，不会发给同域名下的其他应用；根路径只保留 <n-text code>/api/healthz</n-text> 供容器健康检查。</n-el>
             </n-el>
@@ -983,7 +983,7 @@ BASE_PATH=/frpcert
 
 # nginx：同一个二级域名按路径分流
 location /frpcert/ {
-    proxy_pass http://127.0.0.1:8090;      # 注意：结尾不要加 /
+    proxy_pass http://127.0.0.1:8100;      # 注意：结尾不要加 /
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -1126,14 +1126,14 @@ docker start frpcert</n-el>
 .hero-title {
   font-size: 18px;
   font-weight: 700;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .hero-desc {
   margin: 8px 0 12px;
   font-size: 13.5px;
   line-height: 1.75;
-  color: #4e5969;
+  color: var(--fc-text-secondary);
 }
 
 .hero-tags {
@@ -1152,7 +1152,7 @@ docker start frpcert</n-el>
 code {
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgba(128, 128, 128, 0.12);
+  background: var(--fc-neutral-overlay);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
@@ -1173,16 +1173,16 @@ code {
   flex-direction: column;
   gap: 2px;
   padding: 12px 10px;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--fc-border-soft);
   border-radius: 10px;
-  background: #fff;
+  background: var(--fc-surface);
 }
 
 .toc-title {
   padding: 0 8px 6px;
   font-size: 12px;
   font-weight: 600;
-  color: #86909c;
+  color: var(--fc-text-tertiary);
 }
 
 .toc-item {
@@ -1193,18 +1193,18 @@ code {
   font-size: 13px;
   line-height: 1.5;
   text-align: left;
-  color: #4e5969;
+  color: var(--fc-text-secondary);
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .toc-item:hover {
-  background: #f2f4f7;
+  background: var(--fc-surface-subtle);
 }
 
 .toc-item.active {
-  background: #e7f6ee;
-  color: #18a058;
+  background: var(--fc-primary-soft);
+  color: var(--fc-primary);
   font-weight: 600;
 }
 
@@ -1226,7 +1226,7 @@ code {
   margin: 0 0 10px;
   font-size: 16px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .section-alert {
@@ -1237,7 +1237,7 @@ code {
   margin: 18px 0 8px;
   font-size: 13.5px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .sub-title:first-child {
@@ -1249,7 +1249,7 @@ code {
   padding-left: 18px;
   font-size: 13px;
   line-height: 1.8;
-  color: #4e5969;
+  color: var(--fc-text-secondary);
 }
 
 .list li + li {
@@ -1260,10 +1260,10 @@ code {
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: #f7f8fa;
+  background: var(--fc-surface-muted);
   font-size: 12.5px;
   line-height: 1.7;
-  color: #6b7280;
+  color: var(--fc-text-secondary);
 }
 
 .two-col {
@@ -1276,7 +1276,7 @@ code {
   margin-bottom: 8px;
   font-size: 13.5px;
   font-weight: 600;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 /* ── 表格 ─────────────────────────────────────────────────── */
@@ -1297,17 +1297,17 @@ code {
 .table th,
 .table td {
   padding: 9px 10px;
-  border-bottom: 1px solid #f0f1f4;
+  border-bottom: 1px solid var(--fc-divider);
   text-align: left;
   vertical-align: top;
-  color: #4e5969;
+  color: var(--fc-text-secondary);
 }
 
 .table th {
   font-size: 12px;
   font-weight: 600;
-  color: #86909c;
-  background: #fafbfc;
+  color: var(--fc-text-tertiary);
+  background: var(--fc-surface-soft);
 }
 
 .table tr:last-child td {
@@ -1315,7 +1315,7 @@ code {
 }
 
 .muted {
-  color: #86909c;
+  color: var(--fc-text-tertiary);
 }
 
 /* ── 步骤 ─────────────────────────────────────────────────── */
@@ -1331,9 +1331,9 @@ code {
   align-items: flex-start;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--fc-border-soft);
   border-radius: 10px;
-  background: #fafbfc;
+  background: var(--fc-surface-soft);
 }
 
 .step-index {
@@ -1345,8 +1345,8 @@ code {
   justify-content: center;
   margin-top: 1px;
   border-radius: 50%;
-  background: #18a058;
-  color: #fff;
+  background: var(--fc-primary);
+  color: var(--fc-surface);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1361,14 +1361,14 @@ code {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .step-desc {
   margin-top: 4px;
   font-size: 12.5px;
   line-height: 1.6;
-  color: #6b7280;
+  color: var(--fc-text-secondary);
 }
 
 .step-action {
@@ -1392,7 +1392,7 @@ code {
   min-width: 0;
   font-size: 12.5px;
   line-height: 1.7;
-  color: #6b7280;
+  color: var(--fc-text-secondary);
 }
 
 .guide {
@@ -1406,19 +1406,19 @@ code {
   align-items: flex-start;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--fc-border-soft);
   border-radius: 10px;
-  background: #fafbfc;
+  background: var(--fc-surface-soft);
 }
 
 .guide-step.done {
-  background: #f6fbf8;
-  border-color: rgba(24, 160, 88, 0.16);
+  background: var(--fc-primary-soft);
+  border-color: color-mix(in srgb, var(--fc-primary) 16%, transparent);
 }
 
 .guide-step.warn {
-  background: #fffaf0;
-  border-color: rgba(240, 160, 32, 0.24);
+  background: var(--fc-warning-soft);
+  border-color: color-mix(in srgb, var(--fc-warning) 24%, transparent);
 }
 
 .guide-index {
@@ -1430,21 +1430,21 @@ code {
   justify-content: center;
   margin-top: 1px;
   border-radius: 50%;
-  background: #e5e8ec;
-  color: #4e5969;
+  background: var(--fc-border);
+  color: var(--fc-text-secondary);
   font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .guide-step.done .guide-index {
-  background: #18a058;
-  color: #fff;
+  background: var(--fc-primary);
+  color: var(--fc-surface);
 }
 
 .guide-step.warn .guide-index {
-  background: #f0a020;
-  color: #fff;
+  background: var(--fc-warning);
+  color: var(--fc-surface);
 }
 
 .guide-body {
@@ -1460,14 +1460,14 @@ code {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
-  color: #1f2329;
+  color: var(--fc-text);
 }
 
 .guide-desc {
   margin-top: 4px;
   font-size: 12.5px;
   line-height: 1.6;
-  color: #6b7280;
+  color: var(--fc-text-secondary);
   word-break: break-word;
 }
 
@@ -1493,14 +1493,14 @@ code {
 .where-label {
   min-width: 0;
   flex: 1;
-  color: #374151;
+  color: var(--fc-text);
   line-height: 1.5;
 }
 
 .where-static {
   flex-shrink: 0;
   font-size: 12px;
-  color: #86909c;
+  color: var(--fc-text-tertiary);
 }
 
 /* ── 流程 ─────────────────────────────────────────────────── */
@@ -1514,16 +1514,16 @@ code {
 
 .flow-item {
   padding: 5px 10px;
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--fc-border-soft);
   border-radius: 999px;
-  background: #fafbfc;
+  background: var(--fc-surface-soft);
   font-size: 12.5px;
-  color: #4e5969;
+  color: var(--fc-text-secondary);
 }
 
 .flow-arrow {
   font-size: 12px;
-  color: #a0a8b3;
+  color: var(--fc-text-placeholder);
 }
 
 /* ── 代码块 ───────────────────────────────────────────────── */
@@ -1532,8 +1532,8 @@ code {
   margin: 10px 0 0;
   padding: 12px 14px;
   border-radius: 8px;
-  background: #1f2329;
-  color: #e5e6eb;
+  background: var(--fc-code-bg);
+  color: var(--fc-code-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.7;
@@ -1553,7 +1553,7 @@ code {
 .faq-count {
   flex-shrink: 0;
   font-size: 12px;
-  color: #86909c;
+  color: var(--fc-text-tertiary);
 }
 
 .faq-list {
@@ -1563,9 +1563,9 @@ code {
 }
 
 .faq-item {
-  border: 1px solid #eef0f3;
+  border: 1px solid var(--fc-border-soft);
   border-radius: 10px;
-  background: #fafbfc;
+  background: var(--fc-surface-soft);
   overflow: hidden;
 }
 
@@ -1581,18 +1581,18 @@ code {
   font-weight: 500;
   line-height: 1.5;
   text-align: left;
-  color: #1f2329;
+  color: var(--fc-text);
   cursor: pointer;
 }
 
 .faq-q:hover {
-  background: #f2f4f7;
+  background: var(--fc-surface-subtle);
 }
 
 .faq-mark {
   flex-shrink: 0;
   width: 16px;
-  color: #18a058;
+  color: var(--fc-primary);
   font-weight: 700;
 }
 
@@ -1600,7 +1600,7 @@ code {
   padding: 0 14px 12px 38px;
   font-size: 12.5px;
   line-height: 1.75;
-  color: #6b7280;
+  color: var(--fc-text-secondary);
 }
 
 .faq-a p {
@@ -1631,7 +1631,7 @@ code {
 
   .toc-item {
     padding: 4px 10px;
-    border: 1px solid #eef0f3;
+    border: 1px solid var(--fc-border-soft);
     border-radius: 999px;
     font-size: 12px;
   }

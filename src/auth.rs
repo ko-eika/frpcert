@@ -323,7 +323,10 @@ mod tests {
             ("{bcrypt}$2a$10$xxx", "不支持的编码前缀"),
             ("{unknown}secret", "不支持的编码前缀"),
             ("{noop}", "缺少明文"),
-            ("$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA", "缺少编码前缀"),
+            (
+                "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA",
+                "缺少编码前缀",
+            ),
             ("   ", "不能为空"),
         ] {
             let err = parse_admin_password(raw).unwrap_err();
@@ -416,7 +419,11 @@ mod tests {
         let t0 = Instant::now();
         for i in 0..MAX_FAILURES - 1 {
             assert!(!limiter.record_failure(t0 + Duration::from_secs(i as u64)));
-            assert!(limiter.retry_after(t0 + Duration::from_secs(i as u64)).is_none());
+            assert!(
+                limiter
+                    .retry_after(t0 + Duration::from_secs(i as u64))
+                    .is_none()
+            );
         }
         let locked_at = t0 + Duration::from_secs(10);
         assert!(limiter.record_failure(locked_at));

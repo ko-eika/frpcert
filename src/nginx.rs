@@ -297,13 +297,12 @@ pub async fn set_site_enabled(
     enabled: bool,
 ) -> Result<Option<NginxSite>, sqlx::Error> {
     let now = db::now_iso();
-    let result =
-        sqlx::query("UPDATE nginx_sites SET enabled = ?, updated_at = ? WHERE id = ?")
-            .bind(i64::from(enabled))
-            .bind(&now)
-            .bind(id)
-            .execute(pool)
-            .await?;
+    let result = sqlx::query("UPDATE nginx_sites SET enabled = ?, updated_at = ? WHERE id = ?")
+        .bind(i64::from(enabled))
+        .bind(&now)
+        .bind(id)
+        .execute(pool)
+        .await?;
     if result.rows_affected() == 0 {
         return Ok(None);
     }
@@ -445,13 +444,12 @@ pub async fn set_stream_enabled(
     enabled: bool,
 ) -> Result<Option<NginxStream>, sqlx::Error> {
     let now = db::now_iso();
-    let result =
-        sqlx::query("UPDATE nginx_streams SET enabled = ?, updated_at = ? WHERE id = ?")
-            .bind(i64::from(enabled))
-            .bind(&now)
-            .bind(id)
-            .execute(pool)
-            .await?;
+    let result = sqlx::query("UPDATE nginx_streams SET enabled = ?, updated_at = ? WHERE id = ?")
+        .bind(i64::from(enabled))
+        .bind(&now)
+        .bind(id)
+        .execute(pool)
+        .await?;
     if result.rows_affected() == 0 {
         return Ok(None);
     }
@@ -632,18 +630,30 @@ pub fn normalize_stream_upstream(raw: &str) -> Result<String, String> {
         return Err("后端地址不能为空，例如 192.168.1.5:3389".into());
     }
     if trimmed.len() > MAX_STREAM_UPSTREAM_LEN {
-        return Err(format!("后端地址过长（最多 {MAX_STREAM_UPSTREAM_LEN} 个字符）"));
+        return Err(format!(
+            "后端地址过长（最多 {MAX_STREAM_UPSTREAM_LEN} 个字符）"
+        ));
     }
-    if trimmed.contains("://") || trimmed.contains('/') || trimmed.contains('?') || trimmed.contains('#') {
+    if trimmed.contains("://")
+        || trimmed.contains('/')
+        || trimmed.contains('?')
+        || trimmed.contains('#')
+    {
         return Err(format!(
             "TCP 后端地址应为主机:端口（不要带 http:// 或路径）：{raw}"
         ));
     }
-    if trimmed.chars().any(|c| c.is_whitespace() || c.is_control() || c == '@') {
+    if trimmed
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || c == '@')
+    {
         return Err(format!("TCP 后端地址不能包含空白、控制字符或 @：{raw}"));
     }
     let (host, port) = parse_host_port(trimmed, "TCP 后端地址", true)?;
-    Ok(format!("{host}:{}", port.expect("require_port 已保证端口存在")))
+    Ok(format!(
+        "{host}:{}",
+        port.expect("require_port 已保证端口存在")
+    ))
 }
 
 pub fn validate_stream_listen_addr(raw: &str) -> Result<String, String> {
@@ -708,7 +718,10 @@ pub fn validate_routes(routes: &[NginxRoute]) -> Result<Vec<NginxRoute>, String>
     for route in routes {
         let route = validate_route(route)?;
         if seen.iter().any(|path| path == &route.path) {
-            return Err(format!("路径 {} 重复：同一站点内每条路由的路径必须唯一", route.path));
+            return Err(format!(
+                "路径 {} 重复：同一站点内每条路由的路径必须唯一",
+                route.path
+            ));
         }
         seen.push(route.path.clone());
         normalized.push(route);
@@ -934,11 +947,17 @@ pub fn render_config(
     out.push_str("worker_processes auto;\n");
     out.push_str("daemon off;\n");
     out.push_str(&format!("pid {};\n", nginx_quote_path(&pid_path)));
-    out.push_str(&format!("error_log {} warn;\n\n", nginx_quote_path(&error_log)));
+    out.push_str(&format!(
+        "error_log {} warn;\n\n",
+        nginx_quote_path(&error_log)
+    ));
     out.push_str("events {\n    worker_connections 1024;\n}\n\n");
 
     out.push_str("http {\n");
-    out.push_str(&format!("    access_log {};\n", nginx_quote_path(&access_log)));
+    out.push_str(&format!(
+        "    access_log {};\n",
+        nginx_quote_path(&access_log)
+    ));
     out.push_str(&format!(
         "    client_body_temp_path {};\n",
         nginx_quote_path(&nginx_dir.join("tmp/client_body"))
@@ -1013,10 +1032,7 @@ pub fn render_config(
             let upstream = match normalize_stream_upstream(&stream.upstream) {
                 Ok(value) => value,
                 Err(err) => {
-                    skipped.push(format!(
-                        "TCP 代理 #{} 配置无效（{err}），已跳过",
-                        stream.id
-                    ));
+                    skipped.push(format!("TCP 代理 #{} 配置无效（{err}），已跳过", stream.id));
                     continue;
                 }
             };
@@ -1186,11 +1202,7 @@ pub struct NginxLogView {
 }
 
 /// 读取 nginx 日志尾部（仅允许 error / access / stream 三种固定文件）。
-pub fn read_log_tail(
-    config: &Config,
-    kind: &str,
-    lines: usize,
-) -> Result<NginxLogView, String> {
+pub fn read_log_tail(config: &Config, kind: &str, lines: usize) -> Result<NginxLogView, String> {
     let file_name = match kind.trim() {
         "error" => "error.log",
         "access" => "access.log",
@@ -1326,11 +1338,13 @@ impl NginxManager {
         override_bin: Option<PathBuf>,
         observe: Duration,
     ) -> Self {
-        let bin = override_bin
-            .clone()
-            .unwrap_or_else(default_nginx_bin);
+        let bin = override_bin.clone().unwrap_or_else(default_nginx_bin);
         let installed = bin.is_file();
-        let version = if installed { detect_version(&bin) } else { None };
+        let version = if installed {
+            detect_version(&bin)
+        } else {
+            None
+        };
         let (tx, rx) = mpsc::channel(8);
         let snapshot = Arc::new(RwLock::new(Snapshot {
             installed,
@@ -1506,7 +1520,8 @@ pub fn binary_has_builtin_stream(bin: &Path) -> bool {
         String::from_utf8_lossy(&output.stderr),
         String::from_utf8_lossy(&output.stdout)
     );
-    text.split_whitespace().any(|token| token == "--with-stream")
+    text.split_whitespace()
+        .any(|token| token == "--with-stream")
 }
 
 enum Event {
@@ -1570,19 +1585,20 @@ impl Actor {
     /// 为空时使用显式指定的可执行文件或系统自带 nginx。
     fn selected_bin(&self, settings: &Settings) -> PathBuf {
         if !settings.nginx_version.trim().is_empty()
-            && let Ok(version) =
-                crate::nginx_versions::normalize_version(&settings.nginx_version)
+            && let Ok(version) = crate::nginx_versions::normalize_version(&settings.nginx_version)
         {
             return crate::nginx_versions::managed_bin(&self.config.data_dir, &version);
         }
-        self.override_bin
-            .clone()
-            .unwrap_or_else(default_nginx_bin)
+        self.override_bin.clone().unwrap_or_else(default_nginx_bin)
     }
 
     fn set_bin_path(&mut self, bin: PathBuf) {
         let installed = bin.is_file();
-        let version = if installed { detect_version(&bin) } else { None };
+        let version = if installed {
+            detect_version(&bin)
+        } else {
+            None
+        };
         self.bin = bin;
         let mut snap = self.snapshot.write().expect("snapshot 锁未被污染");
         snap.bin = self.bin.clone();
@@ -1806,7 +1822,10 @@ impl Actor {
         }
         #[cfg(not(unix))]
         let _ = pid;
-        if tokio::time::timeout(STOP_GRACE, child.wait()).await.is_err() {
+        if tokio::time::timeout(STOP_GRACE, child.wait())
+            .await
+            .is_err()
+        {
             warn!(?pid, "nginx 未在宽限期内退出，强制结束");
             let _ = child.start_kill();
             let _ = child.wait().await;
@@ -1916,15 +1935,17 @@ impl Actor {
 
         // 2. 备份旧配置并原子替换
         let had_previous = config_path.is_file();
-        if had_previous
-            && let Err(err) = copy_private_file(&config_path, &backup_path)
-        {
+        if had_previous && let Err(err) = copy_private_file(&config_path, &backup_path) {
             let _ = std::fs::remove_file(&temp);
-            return Err(self.fail_apply(format!("备份 nginx.conf 失败：{err}")).await);
+            return Err(self
+                .fail_apply(format!("备份 nginx.conf 失败：{err}"))
+                .await);
         }
         if let Err(err) = std::fs::rename(&temp, &config_path) {
             let _ = std::fs::remove_file(&temp);
-            return Err(self.fail_apply(format!("替换 nginx.conf 失败：{err}")).await);
+            return Err(self
+                .fail_apply(format!("替换 nginx.conf 失败：{err}"))
+                .await);
         }
 
         // 3. 应用配置：
@@ -1971,9 +1992,9 @@ impl Actor {
                                 .map(|code| code.to_string())
                                 .unwrap_or_else(|| "未知".into());
                             Err(match self.stderr_tail_text() {
-                                Some(tail) => format!(
-                                    "nginx 启动后立即退出（退出码 {code_text}：{tail}）"
-                                ),
+                                Some(tail) => {
+                                    format!("nginx 启动后立即退出（退出码 {code_text}：{tail}）")
+                                }
                                 None => format!("nginx 启动后立即退出（退出码 {code_text}）"),
                             })
                         }
@@ -2120,7 +2141,8 @@ impl Actor {
                             Ok(()) => message = format!("{message}；已回滚到上一份配置"),
                             Err(err) => {
                                 warn!(%err, "回滚后重启 nginx 失败");
-                                message = format!("{message}；已恢复旧配置但重启 nginx 失败：{err}");
+                                message =
+                                    format!("{message}；已恢复旧配置但重启 nginx 失败：{err}");
                             }
                         }
                     }
@@ -2243,11 +2265,7 @@ impl Actor {
 }
 
 async fn wait_child(child: &mut Option<Child>) -> std::io::Result<std::process::ExitStatus> {
-    child
-        .as_mut()
-        .expect("仅在 child 存在时等待")
-        .wait()
-        .await
+    child.as_mut().expect("仅在 child 存在时等待").wait().await
 }
 
 /// 读取主进程当前直接子进程（nginx worker）的 PID；非 Linux 或不可读时返回 `None`
@@ -2463,7 +2481,10 @@ mod tests {
         assert!(normalize_stream_upstream("192.168.1.5").is_err());
         assert!(normalize_stream_upstream("http://192.168.1.5:3389").is_err());
         assert!(normalize_stream_upstream("192.168.1.5:0").is_err());
-        assert_eq!(validate_stream_listen_addr("127.0.0.1").unwrap(), "127.0.0.1");
+        assert_eq!(
+            validate_stream_listen_addr("127.0.0.1").unwrap(),
+            "127.0.0.1"
+        );
         assert_eq!(validate_stream_listen_addr("0.0.0.0").unwrap(), "0.0.0.0");
         assert!(validate_stream_listen_addr("192.168.1.5").is_err());
         assert!(validate_stream("", "127.0.0.1", 8443, "192.168.1.5:3389").is_ok());
@@ -2501,7 +2522,8 @@ mod tests {
         let candidate = validate_stream("vnc", "127.0.0.1", 8443, "192.168.1.10:5900").unwrap();
         assert!(check_stream_conflicts(&existing, &candidate, None, 18080).is_err());
         assert!(check_stream_conflicts(&existing, &candidate, Some(1), 18080).is_ok());
-        let candidate = validate_stream("http-conflict", "127.0.0.1", 18080, "127.0.0.1:1").unwrap();
+        let candidate =
+            validate_stream("http-conflict", "127.0.0.1", 18080, "127.0.0.1:1").unwrap();
         assert!(check_stream_conflicts(&existing, &candidate, None, 18080).is_err());
         let candidate = validate_stream("other", "127.0.0.1", 8444, "127.0.0.1:1").unwrap();
         assert!(check_stream_conflicts(&existing, &candidate, None, 18080).is_ok());
@@ -2521,8 +2543,18 @@ mod tests {
         let pool = rt.block_on(db::open(&config.data_dir)).unwrap();
         let mut settings = rt.block_on(Settings::load(&pool, &config)).unwrap();
         let sites = vec![
-            site(1, "app.example.com", 1, vec![NginxRoute::new("/", "http://127.0.0.1:80")]),
-            site(2, "off.example.com", 0, vec![NginxRoute::new("/", "http://127.0.0.1:80")]),
+            site(
+                1,
+                "app.example.com",
+                1,
+                vec![NginxRoute::new("/", "http://127.0.0.1:80")],
+            ),
+            site(
+                2,
+                "off.example.com",
+                0,
+                vec![NginxRoute::new("/", "http://127.0.0.1:80")],
+            ),
         ];
         assert!(frpc_route_ports(&settings, &sites).is_empty());
         settings.nginx_enabled = true;
@@ -2561,8 +2593,18 @@ mod tests {
                     },
                 ],
             ),
-            site(2, "off.example.com", 0, vec![NginxRoute::new("/", "http://127.0.0.1:81")]),
-            site(3, "missing.example.com", 1, vec![NginxRoute::new("/", "http://127.0.0.1:82")]),
+            site(
+                2,
+                "off.example.com",
+                0,
+                vec![NginxRoute::new("/", "http://127.0.0.1:81")],
+            ),
+            site(
+                3,
+                "missing.example.com",
+                1,
+                vec![NginxRoute::new("/", "http://127.0.0.1:82")],
+            ),
         ];
         let streams = vec![
             stream(1, "rdp", 1, 8443, "192.168.1.5:3389"),
@@ -2585,21 +2627,42 @@ mod tests {
         assert_eq!(rendered.skipped.len(), 1);
         assert!(rendered.skipped[0].contains("missing.example.com"));
         let conf = rendered.conf;
-        assert!(conf.contains("load_module \"/usr/lib/nginx/modules/ngx_stream_module.so\";"), "{conf}");
+        assert!(
+            conf.contains("load_module \"/usr/lib/nginx/modules/ngx_stream_module.so\";"),
+            "{conf}"
+        );
         assert!(conf.contains("user root;"), "{conf}");
         assert!(conf.contains("daemon off;"), "{conf}");
-        assert!(conf.contains("listen 127.0.0.1:18080 default_server;"), "{conf}");
+        assert!(
+            conf.contains("listen 127.0.0.1:18080 default_server;"),
+            "{conf}"
+        );
         assert!(conf.contains("return 404;"), "{conf}");
-        assert!(conf.contains("server_name app.example.com www.example.com;"), "{conf}");
+        assert!(
+            conf.contains("server_name app.example.com www.example.com;"),
+            "{conf}"
+        );
         assert!(!conf.contains("off.example.com"), "{conf}");
         assert!(conf.contains("location = /music {"), "{conf}");
         assert!(conf.contains("location /music/ {"), "{conf}");
-        assert!(conf.contains("proxy_pass http://192.168.1.20:8096/;"), "{conf}");
+        assert!(
+            conf.contains("proxy_pass http://192.168.1.20:8096/;"),
+            "{conf}"
+        );
         assert!(conf.contains("proxy_set_header Host $host;"), "{conf}");
-        assert!(conf.contains("proxy_set_header Upgrade $http_upgrade;"), "{conf}");
+        assert!(
+            conf.contains("proxy_set_header Upgrade $http_upgrade;"),
+            "{conf}"
+        );
         assert!(conf.contains("proxy_pass http://127.0.0.1:80;"), "{conf}");
-        assert!(conf.contains("proxy_pass https://192.168.1.30:9443;"), "{conf}");
-        assert!(conf.contains("proxy_set_header Host backend.internal;"), "{conf}");
+        assert!(
+            conf.contains("proxy_pass https://192.168.1.30:9443;"),
+            "{conf}"
+        );
+        assert!(
+            conf.contains("proxy_set_header Host backend.internal;"),
+            "{conf}"
+        );
         assert!(conf.contains("proxy_ssl_server_name on;"), "{conf}");
         assert!(conf.contains("connection_upgrade"), "{conf}");
         assert!(conf.contains("stream {"), "{conf}");

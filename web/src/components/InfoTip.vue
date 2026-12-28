@@ -53,7 +53,7 @@ const props = withDefaults(
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #a0a8b3;
+  color: var(--fc-text-placeholder);
   cursor: help;
   vertical-align: middle;
   line-height: 1;
@@ -62,7 +62,7 @@ const props = withDefaults(
 
 .info-tip:hover,
 .info-tip:focus-visible {
-  color: #18a058;
+  color: var(--fc-primary);
   outline: none;
 }
 

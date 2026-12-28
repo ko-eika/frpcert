@@ -43,7 +43,10 @@ fn parse_payload(
     }
 }
 
-async fn ensure_domain(state: &AppState, domain_id: i64) -> Result<crate::domains::DomainRow, ApiError> {
+async fn ensure_domain(
+    state: &AppState,
+    domain_id: i64,
+) -> Result<crate::domains::DomainRow, ApiError> {
     crate::domains::get(&state.db, domain_id)
         .await?
         .ok_or(ApiError::NotFound)
@@ -107,15 +110,24 @@ pub async fn create(
 ) -> Result<Response, ApiError> {
     let domain = ensure_domain(&state, domain_id).await?;
     let payload = parse_payload(payload)?;
-    let input = deploy::validate_target(&payload.kind, &payload.name, payload.enabled, &payload.config)
-        .map_err(ApiError::BadRequest)?;
+    let input = deploy::validate_target(
+        &payload.kind,
+        &payload.name,
+        payload.enabled,
+        &payload.config,
+    )
+    .map_err(ApiError::BadRequest)?;
     ensure_not_duplicate(&state, domain_id, &input, None).await?;
     let row = deploy::insert(&state.db, domain_id, &input).await?;
     db::log_event(
         &state.db,
         Some(domain_id),
         "info",
-        &format!("新增证书同步目标：{}（域名 {}）", describe(&row), domain.domain),
+        &format!(
+            "新增证书同步目标：{}（域名 {}）",
+            describe(&row),
+            domain.domain
+        ),
     )
     .await;
     if row.enabled != 0 && payload.sync.unwrap_or(true) {
@@ -132,12 +144,20 @@ pub async fn update(
     payload: Result<Json<TargetPayload>, JsonRejection>,
 ) -> Result<Json<DeployTargetView>, ApiError> {
     let domain = ensure_domain(&state, domain_id).await?;
-    if deploy::get(&state.db, domain_id, target_id).await?.is_none() {
+    if deploy::get(&state.db, domain_id, target_id)
+        .await?
+        .is_none()
+    {
         return Err(ApiError::NotFound);
     }
     let payload = parse_payload(payload)?;
-    let input = deploy::validate_target(&payload.kind, &payload.name, payload.enabled, &payload.config)
-        .map_err(ApiError::BadRequest)?;
+    let input = deploy::validate_target(
+        &payload.kind,
+        &payload.name,
+        payload.enabled,
+        &payload.config,
+    )
+    .map_err(ApiError::BadRequest)?;
     ensure_not_duplicate(&state, domain_id, &input, Some(target_id)).await?;
     let row = deploy::update(&state.db, domain_id, target_id, &input)
         .await?
@@ -146,7 +166,11 @@ pub async fn update(
         &state.db,
         Some(domain_id),
         "info",
-        &format!("修改证书同步目标：{}（域名 {}）", describe(&row), domain.domain),
+        &format!(
+            "修改证书同步目标：{}（域名 {}）",
+            describe(&row),
+            domain.domain
+        ),
     )
     .await;
     if row.enabled != 0 && payload.sync.unwrap_or(true) {
@@ -170,7 +194,11 @@ pub async fn delete(
         &state.db,
         Some(domain_id),
         "info",
-        &format!("删除证书同步目标：{}（域名 {}）", describe(&existing), domain.domain),
+        &format!(
+            "删除证书同步目标：{}（域名 {}）",
+            describe(&existing),
+            domain.domain
+        ),
     )
     .await;
     Ok(Json(json!({ "ok": true })))

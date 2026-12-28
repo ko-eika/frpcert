@@ -28,7 +28,9 @@ const LIST_LIMIT: u32 = 3000;
 pub enum DnspodError {
     #[error("{0}")]
     Tencent(#[from] TencentError),
-    #[error("{0} 找不到对应的托管域名（DNSPod），请确认该域名已接入腾讯云 DNSPod 且密钥有 DNS 权限")]
+    #[error(
+        "{0} 找不到对应的托管域名（DNSPod），请确认该域名已接入腾讯云 DNSPod 且密钥有 DNS 权限"
+    )]
     ZoneNotFound(String),
 }
 
@@ -157,10 +159,7 @@ impl TencentDns {
                     .get("RecordId")
                     .map(value_to_string)
                     .unwrap_or_default();
-                let value = record
-                    .get("Value")
-                    .map(value_to_string)
-                    .unwrap_or_default();
+                let value = record.get("Value").map(value_to_string).unwrap_or_default();
                 out.push((id, value));
             }
         }
@@ -205,10 +204,11 @@ impl TencentDns {
                 }),
             )
             .await?;
-        let record_id = resp
-            .get("RecordId")
-            .map(value_to_string)
-            .ok_or_else(|| DnspodError::Tencent(TencentError::Invalid("CreateRecord 响应缺少 RecordId".into())))?;
+        let record_id = resp.get("RecordId").map(value_to_string).ok_or_else(|| {
+            DnspodError::Tencent(TencentError::Invalid(
+                "CreateRecord 响应缺少 RecordId".into(),
+            ))
+        })?;
         info!(%fqdn, %record_id, %zone, "已添加 TXT 记录（DNSPod）");
         Ok(PresentedRecord {
             identifier: identifier.to_string(),

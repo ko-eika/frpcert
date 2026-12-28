@@ -26,8 +26,8 @@ frpcert/
 ```bash
 cd web && npm ci && npm run build && cd ..   # 必须先构建前端（rust-embed 嵌入 web/dist）
 cargo test --all-targets --locked            # 全部测试
-cargo clippy --all-targets                   # 保持 0 告警
-cargo fmt --check                            # 待治理（当前存在格式差异，新增代码保持 rustfmt 风格）
+cargo clippy --all-targets --locked -- -D warnings   # 保持 0 告警
+cargo fmt --all -- --check                   # 格式检查（已全量格式化，CI 门禁）
 cd web && npm run typecheck                  # vue-tsc（npm run build 已包含）
 ```
 
@@ -82,7 +82,7 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 
 ### 3.7 测试
 
-- `cargo test --all-targets` 全绿（当前 238 个：150 单元 + 28 api + 8 certs + 8 deploy + 15 frpc 行为 + 15 frpc 版本 + 10 nginx 行为 + 4 nginx 版本）。
+- `cargo test --all-targets --locked` 全绿（当前 239 个：150 单元 + 29 api + 8 certs + 8 deploy + 15 frpc 行为 + 15 frpc 版本 + 10 nginx 行为 + 4 nginx 版本）。
 - API 测试用 `tower::ServiceExt::oneshot` 驱动 Router；外部依赖用 Mock（`CertProvider` 注入、假 frpc / 假 nginx shell 脚本、本地 axum mock 云服务）；每个测试用独立临时 `DATA_DIR`（`tempfile`）。
 - 不要伪造签发 / 部署成功；没有真实环境验证的路径在 `PROGRESS.md` 标注「未验证」。
 
@@ -90,12 +90,13 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 
 - **布局**：弹性 flex / grid 自适应，宽屏撑满内容区（`MainLayout.vue` 的 `.page-container` 当前 `max-width: 1800px` + `clamp()` 内边距）；不写固定窄宽或左右两栏布局。
 - **组件**：禁止直接用原生 HTML 标签做 UI，统一用 Naive UI 组件（`n-grid` `n-gi` `n-flex` `n-card` `n-text` `n-code` `n-list` `n-form` `n-input` 等）；容器 / 文本 / 表格 / 按钮等用 `<n-el>`（或 `<n-el tag="span">` / `tag="table"`）模拟原生标签；图标 `<svg>` 保留；确无对应组件时才手写最小结构。
-- **主题变量**：样式里颜色一律用 Naive 主题变量（`--n-text-color-1/2/3`、`--n-border-color`、`--n-body-color`、`--n-card-color`、`--n-primary-color`、`--n-font-family-mono` 等；`<n-el>` 会在自身挂载 common 主题变量）。不硬编码十六进制颜色（待整改项见 PLAN §9）。
+- **主题变量**：唯一令牌来源是 `web/src/theme.ts`（`THEME_COLORS` / `NEUTRALS` / `themeOverridesFor()` / `cssVarsFor()`）与 `web/src/style.css` 的 `:root` 默认值；样式里颜色一律用 `--fc-*` 变量（`--fc-primary`、`--fc-text*`、`--fc-surface*`、`--fc-border*`、`--fc-error` 等）或 `color-mix(in srgb, var(--fc-primary) N%, transparent)`，不硬编码十六进制 / rgba；仅浅色主题，不提供深色模式（见 §8 豁免）。
 - **说明文字**：标题 / 标签 / 卡片的解释统一挂 `InfoTip.vue`（「?」图标 + `n-tooltip`），不要把大段说明堆在页面里。
 - **数据层**：`web/src/api/http.ts`（axios 拦截器自动带 `X-CSRF-Token`、401 跳登录、baseURL 跟随 `BASE_PATH`）；类型集中在 `web/src/api/types.ts`，前端只依赖 HTTP JSON 契约；状态在 `web/src/stores/`。
 - **页面组织**：`views/*.vue` 按菜单一页一文件：`Dashboard.vue`（首页）、`Domains.vue`、`Frpc.vue`（穿透服务）、`Nginx.vue`（反代服务）、`Settings.vue`、`Events.vue`、`Help.vue`；弹窗与下拉组件放 `components/`；**不要把视图拆成 `pages/`**。
 - **表单**：数字输入绑定 `number | null`；`n-layout` 内层需 `height:100%` + flex 列，滚动只发生在内容区（见 `MainLayout.vue`）。
 - 仅简体中文界面，不做 i18n 词条（见 §8 豁免）；用户可见错误信息直接展示后端 `message`。
+- **页面拆分（v0.2.0）**：大视图拆到 `components/<domain>/`（`domains/`、`settings/`、`frpc/`、`nginx/`），跨组件共享状态放 `web/src/stores/`（`frpc.ts`、`nginx.ts`），格式化工具放 `web/src/utils/format.ts`；单文件目标 ≤600 行（`Help.vue` 为内容页例外）。模板组件由 `unplugin-vue-components` 自动引入，`h()` 渲染函数与 hooks 仍需手动 import。
 
 ## 5. 安全基线（本项目清单）
 
@@ -105,7 +106,7 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 4. 云凭证 / token / Webhook 地址只写不读；`Debug` 脱敏；日志与事件脱敏。
 5. 私钥 0600、`DATA_DIR` 0700；`frpc.toml` 先 `frpc verify` 再原子替换，保留 `.bak`，失败回滚。
 6. 子进程参数数组调用，不经 shell；解析类输入（`frpc.toml` 反向解析、自定义代理块、nginx 配置字段、nginx/frpc 版本号）必须白名单 + 严格类型校验。
-7. 默认不把管理面板通过 frpc 暴露到公网；管理页监听 `0.0.0.0:8090`（生产可改 `127.0.0.1:8090`），由宿主防火墙限制内网访问。
+7. 默认不把管理面板通过 frpc 暴露到公网；管理页监听 `0.0.0.0:8100`（生产可改 `127.0.0.1:8100`），由宿主防火墙限制内网访问。
 8. 容器默认 root 运行以便挂载 `./data`；需要非 root 时用 `--user 1000:1000` 并先 `chown` 数据目录（见 §8 豁免）。
 
 ## 6. 部署与工程
@@ -114,7 +115,7 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 - 启动方式：**直接用 `docker run --env-file`**（`deploy.sh` 封装，`--network host`、`-v $(pwd)/data:/data`），**不使用 Docker Compose**（Compose v2 会把 env 转成 map 打乱顺序）。`deploy.sh` 会去掉 `.env` 值外层引号（`--env-file` 不去引号，含 `$` / `{}` 的 `ADMIN_PASSWORD` 需保留引号给 compose 以外的 shell）。
 - 健康检查：`frpcert healthcheck` 请求本机 `/api/healthz`。
 - 部署细节、交叉编译、备份恢复、故障排查见 [`DEPLOY.md`](./DEPLOY.md)。
-- 发版与分支见 [`../CONTRIBUTING.md`](../CONTRIBUTING.md)：日常在 `preview`，里程碑转正时在 `master` 压成一条 `feat(vX.Y.Z): ...` 并打附注标签；`master` 禁止 `-alpha` / `-beta` / `-rc`。
+- 发版与分支见 [`../CONTRIBUTING.md`](../CONTRIBUTING.md)：日常在 `preview`，里程碑转正时在 `master` 压成一条发布提交（MINOR / MAJOR 里程碑用 `feat(vX.Y.Z): 新增 ...`，仅修复的 PATCH 里程碑用 `fix(vX.Y.Z): 修复 ...`）并打附注标签；`master` 禁止 `-alpha` / `-beta` / `-rc`。
 - 版本号同步：`Cargo.toml` 的 `version` 与 `web/package.json` 的 `version`（及 `Cargo.lock` / `package-lock.json`）。
 
 ## 7. 文档节奏
@@ -133,8 +134,8 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 | JSON 字段命名 | 以现有 `types.ts` 为准（部分 snake_case） | 契约稳定优先，见 `PLAN.md` §6 |
 | ID 规则 | 自增整数主键（`web-<id>` 代理名依赖域名 ID） | 单库单实例，无需雪花 ID |
 | 国际化 | 仅简体中文，无 vue-i18n | 内部运维工具 |
-| 主题 | 仅 Naive 默认浅色主题，无深色模式 / 自定义配色 | 当前需求未要求；样式已使用主题变量便于后续接入 |
+| 主题 | 仅浅色主题（`theme.ts` 单一令牌来源，输出 `--fc-*` 变量），不做深色模式 | 当前需求未要求；颜色已全部 token 化，后续接深色只需扩展令牌 |
 | 运行用户 | 容器默认 root，可用 `--user` + `chown` 切换 | 便于直接挂载宿主机 `./data` |
 | 单管理员 | 只有一个管理员账号，无用户管理模块 | 定位为个人 / 小团队运维面板 |
 | 前端 `views/` | 目录名为 `views`，不使用 `pages` | 与统一标准一致性已对齐（`web/src/views/`） |
-| 测试数量 | 238 个（2026-12-28） | 变更后需同步更新本文件与 `PROGRESS.md` 中的数字 |
+| 测试数量 | 239 个（2026-12-29） | 变更后需同步更新本文件与 `PROGRESS.md` 中的数字 |

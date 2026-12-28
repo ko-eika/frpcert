@@ -122,7 +122,9 @@ pub async fn set_enabled(
     payload: Result<Json<EnabledPayload>, JsonRejection>,
 ) -> Result<Json<core::NginxStatus>, ApiError> {
     let payload = parse_payload(payload)?;
-    let previous = Settings::load(&state.db, &state.config).await?.nginx_enabled;
+    let previous = Settings::load(&state.db, &state.config)
+        .await?
+        .nginx_enabled;
     settings::set_value(
         &state.db,
         settings::KEY_NGINX_ENABLED,
@@ -148,11 +150,7 @@ pub async fn set_enabled(
         "info",
         &format!(
             "{}内置 nginx",
-            if payload.enabled {
-                "启用"
-            } else {
-                "停用"
-            }
+            if payload.enabled { "启用" } else { "停用" }
         ),
     )
     .await;
@@ -166,7 +164,8 @@ pub async fn set_http_port(
     payload: Result<Json<HttpPortPayload>, JsonRejection>,
 ) -> Result<Json<core::NginxStatus>, ApiError> {
     let payload = parse_payload(payload)?;
-    let port = settings::validate_nginx_http_port(payload.http_port).map_err(ApiError::BadRequest)?;
+    let port =
+        settings::validate_nginx_http_port(payload.http_port).map_err(ApiError::BadRequest)?;
     ensure_port_not_reserved(&state, port, "nginx HTTP 端口").await?;
     let streams = core::list_streams(&state.db).await?;
     if let Some(conflict) = streams
@@ -185,12 +184,7 @@ pub async fn set_http_port(
     let previous = Settings::load(&state.db, &state.config)
         .await?
         .nginx_http_port;
-    settings::set_value(
-        &state.db,
-        settings::KEY_NGINX_HTTP_PORT,
-        &port.to_string(),
-    )
-    .await?;
+    settings::set_value(&state.db, settings::KEY_NGINX_HTTP_PORT, &port.to_string()).await?;
     if let Err(err) = state.nginx.apply().await {
         let _ = settings::set_value(
             &state.db,
@@ -435,7 +429,9 @@ pub async fn list_streams(
     _authed: Authed,
 ) -> Result<Json<Vec<core::NginxStreamView>>, ApiError> {
     let streams = core::list_streams(&state.db).await?;
-    Ok(Json(streams.iter().map(core::NginxStreamView::from).collect()))
+    Ok(Json(
+        streams.iter().map(core::NginxStreamView::from).collect(),
+    ))
 }
 
 async fn check_stream_rules(
@@ -494,7 +490,11 @@ pub async fn create_stream(
             validated.listen_addr,
             validated.listen_port,
             validated.upstream,
-            if payload.enabled { "" } else { "（已停用）" }
+            if payload.enabled {
+                ""
+            } else {
+                "（已停用）"
+            }
         ),
     )
     .await;
@@ -636,7 +636,9 @@ pub async fn delete_stream(
 
 // ── nginx 托管版本管理 ───────────────────────────────────────────────
 
-async fn load_version_view(state: &AppState) -> Result<crate::nginx_versions::NginxVersionsView, ApiError> {
+async fn load_version_view(
+    state: &AppState,
+) -> Result<crate::nginx_versions::NginxVersionsView, ApiError> {
     crate::nginx_versions::versions_view(&state.config, &state.db)
         .await
         .map_err(|err| ApiError::Internal(anyhow::anyhow!(err)))
@@ -678,8 +680,8 @@ pub async fn download_version(
     payload: Result<Json<NginxDownloadPayload>, JsonRejection>,
 ) -> Result<Json<crate::nginx_versions::NginxVersionsView>, ApiError> {
     let payload = parse_payload(payload)?;
-    let version = crate::nginx_versions::normalize_version(&payload.version)
-        .map_err(ApiError::BadRequest)?;
+    let version =
+        crate::nginx_versions::normalize_version(&payload.version).map_err(ApiError::BadRequest)?;
     let settings = Settings::load(&state.db, &state.config).await?;
     let bases = if settings.nginx_download_bases.is_empty() {
         vec![crate::nginx_versions::DEFAULT_NGINX_DOWNLOAD_BASE.to_string()]
@@ -709,8 +711,8 @@ pub async fn delete_version(
     _authed: Authed,
     Path(version): Path<String>,
 ) -> Result<Json<crate::nginx_versions::NginxVersionsView>, ApiError> {
-    let version = crate::nginx_versions::normalize_version(&version)
-        .map_err(ApiError::BadRequest)?;
+    let version =
+        crate::nginx_versions::normalize_version(&version).map_err(ApiError::BadRequest)?;
     let selected = settings::get_value(&state.db, settings::KEY_NGINX_VERSION)
         .await?
         .unwrap_or_default();
@@ -792,7 +794,11 @@ pub async fn set_version(
         &state.db,
         None,
         "info",
-        &format!("切换 nginx 版本：{} → {}", label(&previous), label(&version)),
+        &format!(
+            "切换 nginx 版本：{} → {}",
+            label(&previous),
+            label(&version)
+        ),
     )
     .await;
     Ok(Json(load_version_view(&state).await?))

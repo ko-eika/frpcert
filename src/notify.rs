@@ -46,9 +46,7 @@ impl WebhookKind {
         match (host.as_str(), path.as_str()) {
             ("qyapi.weixin.qq.com", p) if p.starts_with("/cgi-bin/webhook/send") => Self::WeCom,
             ("oapi.dingtalk.com", p) if p.starts_with("/robot/send") => Self::DingTalk,
-            ("open.feishu.cn" | "open.larksuite.com", p)
-                if p.starts_with("/open-apis/bot/") =>
-            {
+            ("open.feishu.cn" | "open.larksuite.com", p) if p.starts_with("/open-apis/bot/") => {
                 Self::Feishu
             }
             _ => Self::Generic,
@@ -103,7 +101,9 @@ impl fmt::Display for SendError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Http(status) => write!(f, "HTTP {status}"),
-            Self::Platform { code, message } if message.is_empty() => write!(f, "平台返回错误码 {code}"),
+            Self::Platform { code, message } if message.is_empty() => {
+                write!(f, "平台返回错误码 {code}")
+            }
             Self::Platform { code, message } => write!(f, "平台返回错误码 {code}（{message}）"),
             Self::Network(reason) => f.write_str(reason),
         }

@@ -233,7 +233,7 @@ onUnmounted(() => {
   height: 100%;
   overflow: hidden;
   padding-left: 6px;
-  --accent: #c9cdd4;
+  --accent: var(--fc-border-strong);
 }
 
 .stat-card::before {
@@ -247,19 +247,19 @@ onUnmounted(() => {
 }
 
 .stat-card.tone-ok {
-  --accent: #18a058;
+  --accent: var(--fc-primary);
 }
 
 .stat-card.tone-brand {
-  --accent: #2080f0;
+  --accent: var(--fc-info);
 }
 
 .stat-card.tone-warn {
-  --accent: #f0a020;
+  --accent: var(--fc-warning);
 }
 
 .stat-card.tone-danger {
-  --accent: #d03050;
+  --accent: var(--fc-error);
 }
 
 .stat-head {
@@ -273,18 +273,18 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--fc-text-secondary);
 }
 
 .stat-link {
   font-size: 12px;
-  color: #86909c !important;
+  color: var(--fc-text-tertiary) !important;
   text-decoration: none;
   white-space: nowrap;
 }
 
 .stat-link:hover {
-  color: #18a058 !important;
+  color: var(--fc-primary) !important;
 }
 
 .stat-value {
@@ -292,7 +292,7 @@ onUnmounted(() => {
   font-size: 26px;
   font-weight: 600;
   line-height: 1.2;
-  color: #1f2329;
+  color: var(--fc-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -304,7 +304,7 @@ onUnmounted(() => {
 
 .card-link {
   font-size: 12.5px;
-  color: #208a52 !important;
+  color: var(--fc-primary-deep) !important;
   text-decoration: none;
 }
 

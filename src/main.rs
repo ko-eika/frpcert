@@ -84,18 +84,16 @@ async fn healthcheck_command() -> anyhow::Result<()> {
 }
 
 fn default_health_url() -> String {
-    let listen = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:8090".to_string());
+    let listen = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:8100".to_string());
     let port = listen
         .rsplit_once(':')
         .map(|(_, port)| port.to_string())
-        .unwrap_or_else(|| "8090".to_string());
+        .unwrap_or_else(|| "8100".to_string());
     format!("http://127.0.0.1:{port}/api/healthz")
 }
 
 async fn serve_command() -> anyhow::Result<()> {
-    if std::env::var("ADMIN_PASSWORD_HASH")
-        .is_ok_and(|value| !value.trim().is_empty())
-    {
+    if std::env::var("ADMIN_PASSWORD_HASH").is_ok_and(|value| !value.trim().is_empty()) {
         tracing::warn!(
             "ADMIN_PASSWORD_HASH 已移除并被忽略：请把哈希填到 ADMIN_PASSWORD，并在前面加 {{argon2}} 前缀（如 ADMIN_PASSWORD='{{argon2}}$argon2id$...'）"
         );

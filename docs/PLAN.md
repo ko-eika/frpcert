@@ -35,7 +35,7 @@
 | 证书路径 | B1：`instant-acme` + 多 DNS 服务商 DNS-01：`DnsChallenge` trait（`src/acme/mod.rs`）+ 阿里云云解析（`src/acme/alidns.rs`）+ 腾讯云 DNSPod（`src/acme/dnspod.rs`，基于 `src/tencent.rs` 的 TC3-HMAC-SHA256 客户端）+ DNS-01 传播检查（`src/acme/dns01.rs`） |
 | 证书同步 | `CloudDeployer` trait（`src/deploy/mod.rs`）+ `DeployManager`（结果写回 `deploy_targets` 并记事件，同步失败不影响本地证书与 frpc）；阿里云 RPC 客户端（`src/deploy/aliyun.rs`）、腾讯云 TC3 客户端（`src/deploy/tencent.rs`）；目标类型 `aliyun_cdn` / `aliyun_slb` / `tencent_cdn` / `tencent_clb` |
 | 前端 | Vue 3 + Vite + TypeScript + Naive UI + Vue Router + Pinia + Axios；产物 `web/dist` 由 `rust-embed` 嵌入二进制 |
-| 部署 | 单容器 `frpcert`，`network_mode: host`，`./data:/data`，默认监听 `0.0.0.0:8090`，支持 `BASE_PATH` 子路径部署 |
+| 部署 | 单容器 `frpcert`，`network_mode: host`，`./data:/data`，默认监听 `0.0.0.0:8100`，支持 `BASE_PATH` 子路径部署 |
 | frpc | 从托管目录 `<DATA_DIR>/frpc/versions/<x.y.z>/frpc` 运行（无 `FRPC_BIN`）；首次启动不预装也不自动下载任何版本，需在「穿透服务」页版本下拉里挑选并下载（选中未安装版本后 apply / 重启会自动下载安装）；`frpc.toml` 内置 127.0.0.1 的 `webServer.*` 供 `frpc reload` 热重载，密码由 `SESSION_SECRET` 派生 |
 | nginx | 可选内置、默认关闭；系统 apt 版 nginx（`nginx` + `libnginx-mod-stream`）或从 nginx.org Ubuntu 包目录托管下载的版本（`<DATA_DIR>/nginx/versions/<x.y.z>/nginx`，界面可配多条下载源，官方包内建 stream 时自动免 `load_module`，切换失败回滚） |
 | 数据 | SQLite `app.db` + `certs/<domain>/` + `acme/` + `frpc.toml`(.bak) + `nginx/nginx.conf`(.bak) + `frpc/versions/` + `nginx/versions/`，全部在 `/data` |
@@ -44,7 +44,7 @@
 
 ```
 ┌──────────────── 单个容器：frpcert（network_mode: host）────────────────┐
-│  Rust 后端 + 内嵌 Vue3 前端（rust-embed）          :8090               │
+│  Rust 后端 + 内嵌 Vue3 前端（rust-embed）          :8100               │
 │  ├─ 管理 UI / REST API（登录、CSRF）                                   │
 │  ├─ SQLite（/data/app.db）：settings / domains / custom_proxies / events│
 │  ├─ 证书管理器 CertManager（/data/certs/<domain>/）                    │
@@ -183,6 +183,15 @@
 
 > 计划与里程碑的完成状态在此维护；**实时验证证据、未验证项与下一步见 [`PROGRESS.md`](./PROGRESS.md)**（以代码、测试与 PROGRESS 为最终事实）。
 
+### 正式版本与里程碑对应
+
+| 正式版本 | 包含里程碑 | 级别 | 状态 |
+|---|---|---|---|
+| `v0.1.0` | M0–M6 与阶段二 / 阶段三全部现有功能（多 DNS 服务商、云平台证书同步、系统设置热生效、frpc 热重载、内置 Nginx、nginx / frpc 托管版本、Webhook 通知与事件保留）；含 MIT `LICENSE`、GitHub Actions CI 与 PR 模板 | MINOR（首个正式版） | ✅ 2026-12-28 已发布：`master` 单条提交 `d9e44f2` + 附注标签 `v0.1.0` |
+| `v0.2.0` | 规范化与工程门禁：rustfmt、CI（fmt / clippy / test / 前端构建）、HEALTHCHECK、安全响应头、主题 token、视图拆分与组件自动引入 | MINOR | ✅ 2026-12-29 已发布：`master` 发布提交 + 附注标签 `v0.2.0`（`preview` 已同步） |
+
+> 版本级别判定（不兼容 → MAJOR；向后兼容新功能 → MINOR；仅修复 → PATCH）见 [`CONTRIBUTING.md`](../CONTRIBUTING.md) §0。
+
 | 里程碑 | 状态 | 说明 |
 |---|---|---|
 | M0 方案确认 | ✅ | Rust（axum / instant-acme + 自写阿里云 DNS）+ Vue3 |
@@ -213,7 +222,7 @@
 2. **旧 frpc 迁移收尾**：旧进程 / 容器已停用（2026-12-27 复查仅 `frpcert` 在运行，面板内已有 1 条域名 + 4 个自定义代理共 5 个代理）；确认后清理或归档旧配置目录 `/vol1/1000/docker/frpc`。
 3. **减少重启影响**：✅ 已完成（2026-12-27）——`frpc.toml` 自动带 `webServer.*`（仅 127.0.0.1 admin API），仅代理/域名变化时 `frpc reload` 热重载，热重载失败或通用配置/证书变化/切换版本时重启；证书续签仍需重启（`https2http` 插件重新加载证书）。
 4. **体验与可观测性（可选）**：✅ 证书到期提醒（到期前 7 天内每天一条）/ Webhook 通知（企业微信、钉钉、飞书群机器人与通用 JSON，系统设置里配置，只写不读）/ 事件保留策略（默认 90 天，后台自动清理）已完成（2026-12-27）；✅ 内置 Nginx（可选开启：HTTP 站点按域名 + 路径反代、TCP 端口代理（stream 模块）、`nginx -t` 校验与失败回滚、进程守护、日志与配置预览）已完成并迁移 evo（2026-12-27）；✅ nginx 托管版本管理（下载源、从 nginx.org 下载/切换/卸载托管 nginx、内建 stream 自动适配、切换失败回滚）、菜单调整（域名管理置顶 / 穿透服务 / 反代服务）与反代服务页间距优化已完成并部署 evo（2026-12-28）；更多 DNS 服务商与同步目标类型待定。
-5. **规范发版与工程化**：按 [`CONTRIBUTING.md`](../CONTRIBUTING.md) 统一分支模型（`preview` 日常、`master` 仅正式发布单条提交与 `vX.Y.Z` 标签）；接入 CI（`cargo fmt --check`、clippy、测试、前端构建）；以标准 `Dockerfile` 或整理后的交叉编译脚本构建镜像（当前 evo 为本机交叉编译 + 轻量镜像）。详见 evo-app 工作区 `plans/05-normalization-plan.md`。
+5. **规范发版与工程化**：`v0.1.0` 正式基线已建立（`master` 单条提交 + 附注标签）；后续按 [`CONTRIBUTING.md`](../CONTRIBUTING.md) 统一分支模型（`preview` 日常、`master` 仅正式发布单条提交与 `vX.Y.Z` 标签，`v0.2.0` 已发布）；GitHub Actions CI（`.github/workflows/ci.yml`：前端 typecheck / build + fmt + clippy `-D warnings` + `cargo test --release --locked --all-targets`）已补齐门禁；以标准 `Dockerfile` 或整理后的交叉编译脚本构建镜像（当前 evo 为本机交叉编译 + 轻量镜像）。详见 `plans/05-normalization-plan.md`。
 
 ## 10. 验证标准
 
