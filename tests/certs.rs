@@ -524,7 +524,7 @@ async fn renew_requires_csrf_and_reports_missing_provider() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "bad_request");
+    assert_eq!(body["error"]["code"], "BAD_REQUEST");
     assert!(
         body["error"]["message"]
             .as_str()
@@ -566,7 +566,7 @@ async fn concurrent_renew_is_rejected_while_issuing() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::CONFLICT);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "conflict");
+    assert_eq!(body["error"]["code"], "CONFLICT");
 
     // 同一域名再走同步接口：会等同一把域名锁（串行），不会并发写证书
     let state2 = state.clone();

@@ -422,14 +422,14 @@ impl ApiError {
 
     fn code(&self) -> &'static str {
         match self {
-            Self::Unauthorized => "unauthorized",
-            Self::InvalidCredentials => "invalid_credentials",
-            Self::Forbidden(_) => "forbidden",
-            Self::BadRequest(_) => "bad_request",
-            Self::Conflict(_) => "conflict",
-            Self::TooManyRequests { .. } => "too_many_requests",
-            Self::NotFound => "not_found",
-            Self::Internal(_) => "internal_error",
+            Self::Unauthorized => "UNAUTHORIZED",
+            Self::InvalidCredentials => "INVALID_CREDENTIALS",
+            Self::Forbidden(_) => "FORBIDDEN",
+            Self::BadRequest(_) => "BAD_REQUEST",
+            Self::Conflict(_) => "CONFLICT",
+            Self::TooManyRequests { .. } => "TOO_MANY_REQUESTS",
+            Self::NotFound => "NOT_FOUND",
+            Self::Internal(_) => "INTERNAL_ERROR",
         }
     }
 

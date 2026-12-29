@@ -16,15 +16,23 @@ import {
 } from 'naive-ui'
 import { errorMessage, http } from '../api/http'
 import InfoTip from '../components/InfoTip.vue'
+import { useAppStore } from '../stores/app'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
+const app = useAppStore()
 
 interface OverviewEvent {
   id: number
   domain_id: number | null
   level: string
   message: string
+  message_en: string
   created_at: string
+}
+
+/** 英文界面优先显示英文文案；旧事件（message_en 为空）回退中文。 */
+function eventMessage(event: OverviewEvent): string {
+  return app.locale === 'en' && event.message_en ? event.message_en : event.message
 }
 
 interface OverviewData {
@@ -64,9 +72,9 @@ function eventTagType(level: string): 'default' | 'info' | 'warning' | 'error' {
 }
 
 function eventLevelLabel(level: string): string {
-  if (level === 'error') return '错误'
-  if (level === 'warn') return '警告'
-  if (level === 'info') return '信息'
+  if (level === 'error') return t('错误')
+  if (level === 'warn') return t('警告')
+  if (level === 'info') return t('信息')
   return level
 }
 
@@ -199,7 +207,7 @@ onUnmounted(() => {
               <n-tag size="small" :type="eventTagType(event.level)" :bordered="false">
                 {{ eventLevelLabel(event.level) }}
               </n-tag>
-              <n-text class="event-msg">{{ event.message }}</n-text>
+              <n-text class="event-msg">{{ eventMessage(event) }}</n-text>
             </n-el>
             <n-text depth="3" class="event-time">{{ formatTime(event.created_at) }}</n-text>
           </n-el>

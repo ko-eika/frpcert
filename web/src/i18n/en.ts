@@ -935,6 +935,11 @@ const messages: Record<string, string> = {
   "）；启动后在「系统设置 → 云平台 API 凭证」填写云平台密钥": "); after startup, fill in the cloud API keys under \"Settings → Cloud API credentials\"",
   "：同一个二级域名按路径分流": ": route one subdomain by path",
   "注意：结尾不要加 /": "Note: no trailing /",
+  "时间": "Time",
+  "级别": "Level",
+  "消息": "Message",
+  "已显示最近 {0} 条": "{0} most recent events shown",
+  "已加载全部 {0} 条": "All {0} events loaded",
 }
 
 export default messages

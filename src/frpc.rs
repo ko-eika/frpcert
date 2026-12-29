@@ -314,6 +314,23 @@ fn apply_success_message(prefix: &str, proxy_count: usize, skipped: &[SkippedPro
     message
 }
 
+/// `apply_success_message` 的英文版，用于事件日志的 `message_en`。
+fn apply_success_message_en(prefix: &str, proxy_count: usize, skipped: &[SkippedProxy]) -> String {
+    let mut message = format!("{prefix} ({proxy_count} proxies)");
+    if !skipped.is_empty() {
+        message.push_str(&format!(
+            "; {} enabled domain(s) have no certificate yet and were skipped: {}",
+            skipped.len(),
+            skipped
+                .iter()
+                .map(|skip| skip.domain.clone())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    message
+}
+
 /// `frpc.toml` 里 `[[proxies]]` 之前的客户端通用配置段（不含首尾空白），用于判断能否热重载。
 fn common_section(toml: &str) -> &str {
     let index = toml.find("[[proxies]]").unwrap_or(toml.len());
@@ -659,8 +676,12 @@ impl Actor {
             "frpc {version} 未安装，已自动下载并安装（{}）",
             path.display()
         );
+        let message_en = format!(
+            "frpc {version} was not installed; downloaded and installed automatically ({})",
+            path.display()
+        );
         info!(%version, "已自动下载并安装 frpc");
-        db::log_event(&self.db, None, "info", &message).await;
+        db::log_event(&self.db, None, "info", &message, &message_en).await;
         Ok(())
     }
 
@@ -716,8 +737,9 @@ impl Actor {
                             warn!(%err, "自动重启 frpc 失败，停止重试");
                             self.next_restart = None;
                             let message = format!("自动重启 frpc 失败：{err}");
+                            let message_en = format!("Failed to auto-restart frpc: {err}");
                             self.record_last_apply(false, message.clone()).await;
-                            db::log_event(&self.db, None, "error", &message).await;
+                            db::log_event(&self.db, None, "error", &message, &message_en).await;
                         }
                     }
                     child = self.child.take();
@@ -871,6 +893,7 @@ impl Actor {
                 None,
                 "error",
                 &format!("应用 frpc 配置失败：{message}"),
+                &format!("Failed to apply frpc config: {message}"),
             )
             .await;
             return Err(message);
@@ -982,6 +1005,11 @@ impl Actor {
                         rendered.proxy_count,
                         &rendered.skipped,
                     );
+                    let message_en = apply_success_message_en(
+                        "Applied config and hot-reloaded frpc",
+                        rendered.proxy_count,
+                        &rendered.skipped,
+                    );
                     self.cert_hashes = Some(new_cert_hashes);
                     let result = self.record_last_apply(true, message.clone()).await;
                     db::log_event(
@@ -989,6 +1017,7 @@ impl Actor {
                         None,
                         "info",
                         &format!("frpc 配置已应用：{message}"),
+                        &format!("frpc config applied: {message_en}"),
                     )
                     .await;
                     self.backoff = INITIAL_BACKOFF;
@@ -1001,6 +1030,7 @@ impl Actor {
                         None,
                         "warn",
                         &format!("frpc 热重载失败，改为重启：{err}"),
+                        &format!("frpc hot reload failed, falling back to restart: {err}"),
                     )
                     .await;
                 }
@@ -1049,12 +1079,18 @@ impl Actor {
         self.cert_hashes = Some(new_cert_hashes);
         let message =
             apply_success_message("已应用并重启 frpc", rendered.proxy_count, &rendered.skipped);
+        let message_en = apply_success_message_en(
+            "Applied config and restarted frpc",
+            rendered.proxy_count,
+            &rendered.skipped,
+        );
         let result = self.record_last_apply(true, message.clone()).await;
         db::log_event(
             &self.db,
             None,
             "info",
             &format!("frpc 配置已应用：{message}"),
+            &format!("frpc config applied: {message_en}"),
         )
         .await;
         self.backoff = INITIAL_BACKOFF;
@@ -1090,6 +1126,7 @@ impl Actor {
             None,
             "error",
             &format!("应用 frpc 配置失败：{message}"),
+            &format!("Failed to apply frpc config: {message}"),
         )
         .await;
         message
@@ -1133,6 +1170,7 @@ impl Actor {
             None,
             "error",
             &format!("应用 frpc 配置失败：{message}"),
+            &format!("Failed to apply frpc config: {message}"),
         )
         .await;
         message
@@ -1156,20 +1194,29 @@ impl Actor {
         }
         if let Err(err) = self.ensure_selected_installed(&settings.frpc_version).await {
             let message = format!("重启 frpc 失败：{err}");
+            let message_en = format!("Failed to restart frpc: {err}");
             self.record_last_apply(false, message.clone()).await;
-            db::log_event(&self.db, None, "error", &message).await;
+            db::log_event(&self.db, None, "error", &message, &message_en).await;
             return Err(err);
         }
         self.stop_child().await;
         match self.spawn_child().await {
             Ok(()) => {
-                db::log_event(&self.db, None, "info", "手动重启 frpc 成功").await;
+                db::log_event(
+                    &self.db,
+                    None,
+                    "info",
+                    "手动重启 frpc 成功",
+                    "Manually restarted frpc successfully",
+                )
+                .await;
                 Ok(())
             }
             Err(err) => {
                 let message = format!("重启 frpc 失败：{err}");
+                let message_en = format!("Failed to restart frpc: {err}");
                 self.record_last_apply(false, message.clone()).await;
-                db::log_event(&self.db, None, "error", &message).await;
+                db::log_event(&self.db, None, "error", &message, &message_en).await;
                 Err(message)
             }
         }
@@ -1208,6 +1255,9 @@ impl Actor {
         let code_text = code
             .map(|code| code.to_string())
             .unwrap_or_else(|| "未知".into());
+        let code_text_en = code
+            .map(|code| code.to_string())
+            .unwrap_or_else(|| "unknown".into());
         warn!(code = ?code, delay_ms = delay.as_millis() as u64, "frpc 意外退出，稍后重启");
         db::log_event(
             &self.db,
@@ -1215,6 +1265,10 @@ impl Actor {
             "warn",
             &format!(
                 "frpc 意外退出（退出码 {code_text}），{:.1} 秒后重启",
+                delay.as_secs_f64()
+            ),
+            &format!(
+                "frpc exited unexpectedly (exit code {code_text_en}), restarting in {:.1} seconds",
                 delay.as_secs_f64()
             ),
         )

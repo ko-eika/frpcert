@@ -11,12 +11,17 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends nginx libnginx-mod-stream \
  && rm -rf /var/lib/apt/lists/* \
  && chmod 0755 /usr/local/bin/frpcert \
- && mkdir -p /data /usr/share/zoneinfo/Asia
+ && mkdir -p /data /usr/share/zoneinfo/Asia \
+ && useradd --system --uid 10001 --create-home --home-dir /home/frpcert frpcert \
+ && chown -R 10001:10001 /data
 
 EXPOSE 8100
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/usr/local/bin/frpcert", "healthcheck"]
+
+# 非 root 运行（uid/gid 10001）。挂载的 /data 需属于 10001；部署脚本会在启动前用临时容器修正属主。
+USER 10001:10001
 
 ENTRYPOINT ["/usr/local/bin/frpcert"]
 CMD ["serve"]

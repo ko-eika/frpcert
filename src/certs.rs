@@ -275,6 +275,10 @@ impl CertManager {
                         "证书签发成功：{}（颁发者 {}，有效期至 {not_after}）",
                         row.domain, cert.issuer
                     ),
+                    &format!(
+                        "Certificate issued: {} (issuer {}, valid until {not_after})",
+                        row.domain, cert.issuer
+                    ),
                 )
                 .await;
                 // 证书就绪后把域名纳入 frpc 配置（frpc 不可用时只是记录状态，不影响签发结果）
@@ -306,6 +310,7 @@ impl CertManager {
                     Some(row.id),
                     "error",
                     &format!("证书签发失败：{}（{message}）", row.domain),
+                    &format!("Certificate issuance failed: {} ({message})", row.domain),
                 )
                 .await;
                 Err(err)
@@ -392,7 +397,23 @@ impl CertManager {
             } else {
                 format!("{prefix} 即将到期（剩余 {days_left} 天，到期时间 {expiry}）")
             };
-            db::log_event(&self.inner.db, Some(row.id), "warn", &message).await;
+            let message_en = if days_left < 0 {
+                format!(
+                    "Certificate expiry reminder: {} has expired (expires {expiry}), please take action",
+                    row.domain
+                )
+            } else if days_left == 0 {
+                format!(
+                    "Certificate expiry reminder: {} expires today (expires {expiry}), please take action",
+                    row.domain
+                )
+            } else {
+                format!(
+                    "Certificate expiry reminder: {} expires soon ({days_left} day(s) left, expires {expiry})",
+                    row.domain
+                )
+            };
+            db::log_event(&self.inner.db, Some(row.id), "warn", &message, &message_en).await;
         }
     }
 

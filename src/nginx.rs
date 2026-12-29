@@ -1667,14 +1667,22 @@ impl Actor {
                     match self.spawn_child().await {
                         Ok(()) => {
                             info!("nginx 已按退避计划重新启动");
-                            db::log_event(&self.db, None, "info", "nginx 已自动重新启动").await;
+                            db::log_event(
+                                &self.db,
+                                None,
+                                "info",
+                                "nginx 已自动重新启动",
+                                "nginx restarted automatically",
+                            )
+                            .await;
                         }
                         Err(err) => {
                             warn!(%err, "自动重启 nginx 失败，停止重试");
                             self.next_restart = None;
                             let message = format!("自动重启 nginx 失败：{err}");
+                            let message_en = format!("Failed to auto-restart nginx: {err}");
                             self.record_last_apply(false, message.clone()).await;
-                            db::log_event(&self.db, None, "error", &message).await;
+                            db::log_event(&self.db, None, "error", &message, &message_en).await;
                         }
                     }
                     child = self.child.take();
@@ -1870,6 +1878,7 @@ impl Actor {
                 None,
                 "error",
                 &format!("应用 nginx 配置失败：{message}"),
+                &format!("Failed to apply nginx config: {message}"),
             )
             .await;
             return Err(message);
@@ -2015,13 +2024,24 @@ impl Actor {
         } else {
             "已应用并启动 nginx"
         };
+        let action_en = if was_running {
+            "Applied config and gracefully reloaded nginx"
+        } else {
+            "Applied config and started nginx"
+        };
         let mut message = format!(
             "{action}（{} 个站点 / {} 条路由、{} 个 TCP 代理）",
+            rendered.site_count, rendered.route_count, rendered.stream_count
+        );
+        let mut message_en = format!(
+            "{action_en} ({} site(s) / {} route(s), {} TCP proxies)",
             rendered.site_count, rendered.route_count, rendered.stream_count
         );
         if !rendered.skipped.is_empty() {
             message.push('；');
             message.push_str(&rendered.skipped.join("；"));
+            message_en.push_str("; ");
+            message_en.push_str(&rendered.skipped.join("; "));
         }
         let result = self.record_last_apply(true, message.clone()).await;
         db::log_event(
@@ -2029,6 +2049,7 @@ impl Actor {
             None,
             "info",
             &format!("nginx 配置已应用：{message}"),
+            &format!("nginx config applied: {message_en}"),
         )
         .await;
         self.backoff = INITIAL_BACKOFF;
@@ -2042,6 +2063,7 @@ impl Actor {
             None,
             "error",
             &format!("应用 nginx 配置失败：{message}"),
+            &format!("Failed to apply nginx config: {message}"),
         )
         .await;
         message
@@ -2168,6 +2190,7 @@ impl Actor {
             None,
             "error",
             &format!("应用 nginx 配置失败：{message}"),
+            &format!("Failed to apply nginx config: {message}"),
         )
         .await;
         message
@@ -2183,8 +2206,12 @@ impl Actor {
                 "未找到 nginx 可执行文件：{}（请确认镜像内已安装 nginx）",
                 self.bin.display()
             );
+            let message_en = format!(
+                "nginx binary not found: {} (please make sure nginx is installed in the image)",
+                self.bin.display()
+            );
             self.record_last_apply(false, message.clone()).await;
-            db::log_event(&self.db, None, "error", &message).await;
+            db::log_event(&self.db, None, "error", &message, &message_en).await;
             return Err(message);
         }
         self.ensure_dirs()?;
@@ -2196,7 +2223,14 @@ impl Actor {
         if was_running {
             match self.reload_child().await {
                 Ok(()) => {
-                    db::log_event(&self.db, None, "info", "手动重启 nginx 成功（平滑重载）").await;
+                    db::log_event(
+                        &self.db,
+                        None,
+                        "info",
+                        "手动重启 nginx 成功（平滑重载）",
+                        "Manually restarted nginx successfully (graceful reload)",
+                    )
+                    .await;
                     return Ok(());
                 }
                 Err(err) => {
@@ -2207,13 +2241,21 @@ impl Actor {
         self.stop_child().await;
         match self.spawn_child().await {
             Ok(()) => {
-                db::log_event(&self.db, None, "info", "手动重启 nginx 成功").await;
+                db::log_event(
+                    &self.db,
+                    None,
+                    "info",
+                    "手动重启 nginx 成功",
+                    "Manually restarted nginx successfully",
+                )
+                .await;
                 Ok(())
             }
             Err(err) => {
                 let message = format!("重启 nginx 失败：{err}");
+                let message_en = format!("Failed to restart nginx: {err}");
                 self.record_last_apply(false, message.clone()).await;
-                db::log_event(&self.db, None, "error", &message).await;
+                db::log_event(&self.db, None, "error", &message, &message_en).await;
                 Err(message)
             }
         }
@@ -2250,6 +2292,9 @@ impl Actor {
         let code_text = code
             .map(|code| code.to_string())
             .unwrap_or_else(|| "未知".into());
+        let code_text_en = code
+            .map(|code| code.to_string())
+            .unwrap_or_else(|| "unknown".into());
         warn!(code = ?code, delay_ms = delay.as_millis() as u64, "nginx 意外退出，稍后重启");
         db::log_event(
             &self.db,
@@ -2257,6 +2302,10 @@ impl Actor {
             "warn",
             &format!(
                 "nginx 意外退出（退出码 {code_text}），{:.1} 秒后重启",
+                delay.as_secs_f64()
+            ),
+            &format!(
+                "nginx exited unexpectedly (exit code {code_text_en}), restarting in {:.1} seconds",
                 delay.as_secs_f64()
             ),
         )

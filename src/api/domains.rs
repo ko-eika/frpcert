@@ -256,6 +256,10 @@ pub async fn create(
                 "新增域名 {}（后端 {}，自定义上传证书，有效期至 {not_after}）",
                 row.domain, row.local_addr
             ),
+            &format!(
+                "Added domain {} (backend {}, custom uploaded certificate, valid until {not_after})",
+                row.domain, row.local_addr
+            ),
         )
         .await;
         // 证书文件已就位，直接重新生成配置即可（不触发 ACME 签发）
@@ -266,6 +270,7 @@ pub async fn create(
             Some(row.id),
             "info",
             &format!("新增域名 {}（后端 {}）", row.domain, row.local_addr),
+            &format!("Added domain {} (backend {})", row.domain, row.local_addr),
         )
         .await;
         // 新增域名后：已配置签发实现时异步签发证书；并重新生成 frpc 配置
@@ -335,23 +340,30 @@ pub async fn update(
     let nginx_site_affected = domain_changed || existing.extra_domains != row.extra_domains;
 
     let mut notes: Vec<&str> = Vec::new();
+    let mut notes_en: Vec<&str> = Vec::new();
     if domain_changed {
         notes.push("域名变更，证书状态已重置");
+        notes_en.push("domain changed, certificate status reset");
     }
     if existing.extra_domains != input.extra_domains {
         notes.push("附加域名变更");
+        notes_en.push("extra domains changed");
     }
     if existing.local_addr != input.local_addr {
         notes.push("后端地址变更");
+        notes_en.push("backend address changed");
     }
     if existing.host_header_rewrite != input.host_header_rewrite {
         notes.push("Host 改写变更");
+        notes_en.push("Host rewrite changed");
     }
     if domains::effective_proxy_name(&existing) != domains::effective_proxy_name(&row) {
         notes.push("代理名称变更");
+        notes_en.push("proxy name changed");
     }
     if existing.dns_provider != row.dns_provider {
         notes.push("DNS 服务商变更");
+        notes_en.push("DNS provider changed");
     }
     if (existing.enabled != 0) != input.enabled {
         notes.push(if input.enabled {
@@ -359,6 +371,7 @@ pub async fn update(
         } else {
             "已停用"
         });
+        notes_en.push(if input.enabled { "enabled" } else { "disabled" });
     }
     if switch_to_acme {
         domains::mark_acme(&state.db, id).await?;
@@ -366,6 +379,7 @@ pub async fn update(
             .await?
             .ok_or(ApiError::NotFound)?;
         notes.push("证书方式改为自动签发");
+        notes_en.push("certificate mode switched to automatic issuance");
     } else if cert_input_changed && row.cert_source == domains::CERT_SOURCE_UPLOAD {
         domains::record_error(
             &state.db,
@@ -377,17 +391,24 @@ pub async fn update(
             .await?
             .ok_or(ApiError::NotFound)?;
         notes.push("自定义证书需重新上传");
+        notes_en.push("custom certificate needs re-upload");
     }
     let detail = if notes.is_empty() {
         "无字段变化".to_string()
     } else {
         notes.join("，")
     };
+    let detail_en = if notes_en.is_empty() {
+        "no field changes".to_string()
+    } else {
+        notes_en.join(", ")
+    };
     db::log_event(
         &state.db,
         Some(row.id),
         "info",
         &format!("修改域名 {}（{detail}）", row.domain),
+        &format!("Updated domain {} ({detail_en})", row.domain),
     )
     .await;
     let should_trigger =
@@ -432,6 +453,20 @@ pub async fn toggle_enabled(
                 "原为启用"
             } else {
                 "原为停用"
+            }
+        ),
+        &format!(
+            "{} domain {} (was {})",
+            if payload.enabled {
+                "Enabled"
+            } else {
+                "Disabled"
+            },
+            row.domain,
+            if existing.enabled != 0 {
+                "enabled"
+            } else {
+                "disabled"
             }
         ),
     )
@@ -487,6 +522,15 @@ pub async fn delete(
                 "同时删除证书文件"
             } else {
                 "保留证书文件"
+            }
+        ),
+        &format!(
+            "Deleted domain {} ({})",
+            row.domain,
+            if deleted_files {
+                "certificate files deleted"
+            } else {
+                "certificate files kept"
             }
         ),
     )
@@ -552,6 +596,10 @@ pub async fn upload_cert(
         Some(id),
         "info",
         &format!("上传自定义证书：{}（有效期至 {not_after}）", row.domain),
+        &format!(
+            "Uploaded custom certificate: {} (valid until {not_after})",
+            row.domain
+        ),
     )
     .await;
     state.trigger_apply();
@@ -593,6 +641,7 @@ pub async fn renew(
         Some(id),
         "info",
         &format!("手动触发续签：{}", row.domain),
+        &format!("Manually triggered renewal: {}", row.domain),
     )
     .await;
     Ok((

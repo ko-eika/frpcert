@@ -49,7 +49,7 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 - 所有业务路由挂在 `/api` 下；除 `healthz` / 登录等明确白名单外，处理器必须使用 `Authed` 提取器（校验会话 + 非 GET 请求的 `X-CSRF-Token`）。
 - 会话：HttpOnly + SameSite=Lax 签名 Cookie（`Path` 跟随 `BASE_PATH`），令牌 / 签名基于 `SESSION_SECRET`；登录失败限速（5 次 / 5 分钟，返回 429 + `Retry-After`）。
 - 管理员密码支持 Spring Security 风格前缀：`{argon2}$argon2id$...`（直接校验）、`{noop}明文`、无前缀明文（启动时现场 argon2 哈希，只留内存）；`ADMIN_PASSWORD_HASH` 已移除，出现时只 warn 忽略。
-- 错误统一 `ApiError`（JSON），前端按 `message` / 状态码展示；不泄漏内部路径或密钥。`Result<Json<T>, JsonRejection>` 如果使用，必须是处理器**最后一个**参数。
+- 错误统一 `ApiError`（JSON `{"error":{"code":"...","message":"..."}}`），`code` 一律为大写 `UPPER_SNAKE_CASE`（`UNAUTHORIZED` / `INVALID_CREDENTIALS` / `FORBIDDEN` / `BAD_REQUEST` / `CONFLICT` / `TOO_MANY_REQUESTS` / `NOT_FOUND` / `INTERNAL_ERROR`），前端按 `error.code` 判断、展示 `error.message`；不泄漏内部路径或密钥。`Result<Json<T>, JsonRejection>` 如果使用，必须是处理器**最后一个**参数。
 
 ### 3.3 配置归属与热生效
 
@@ -69,9 +69,9 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 
 ### 3.5 数据库
 
-- SQLite（sqlx），迁移为编号文件 `migrations/000N_*.sql`，当前到 `0006_nginx.sql`；新迁移只能追加，不改已发布迁移。
+- SQLite（sqlx），迁移为编号文件 `migrations/000N_*.sql`，当前到 `0007_event_message_en.sql`；新迁移只能追加，不改已发布迁移。
 - SQL 使用 `sqlx::query` / `query_as` 运行时 SQL，**SQL 字符串必须是 `&'static str` 或 `QueryBuilder`**（sqlx 0.9 不接受 `format!()` 生成的 `&String`）。
-- 事件通过 `log_event` 写入 `events` 表；设置通过 `Settings::load` / `save` 读写（`Option<String>` 语义：`None` 未写、`Some("")` 明确清除）。
+- 事件通过 `log_event` 写入 `events` 表：必须同时提供中文 `message` 与英文 `message_en`（`log_event(pool, domain_id, level, message, message_en)`）；新事件两段都要写全，前端英文界面优先显示 `message_en`、为空回退 `message`。`query_as` 查 `events` 时别漏 `message_en` 列（结构体必填字段）。设置通过 `Settings::load` / `save` 读写（`Option<String>` 语义：`None` 未写、`Some("")` 明确清除）。
 - 表结构以 `PLAN.md` §4 / §6 为准，新增字段必须补迁移并同步文档。
 
 ### 3.6 外部通信
@@ -109,7 +109,7 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 5. 私钥 0600、`DATA_DIR` 0700；`frpc.toml` 先 `frpc verify` 再原子替换，保留 `.bak`，失败回滚。
 6. 子进程参数数组调用，不经 shell；解析类输入（`frpc.toml` 反向解析、自定义代理块、nginx 配置字段、nginx/frpc 版本号）必须白名单 + 严格类型校验。
 7. 默认不把管理面板通过 frpc 暴露到公网；管理页监听 `0.0.0.0:8100`（生产可改 `127.0.0.1:8100`），由宿主防火墙限制内网访问。
-8. 容器默认 root 运行以便挂载 `./data`；需要非 root 时用 `--user 1000:1000` 并先 `chown` 数据目录（见 §8 豁免）。
+8. 容器以非 root 运行（镜像内 `USER 10001:10001`）；`deploy.sh` 启动前用临时容器把挂载的 `./data` 属主修正为 `10001:10001`（手工运行时需自行 `chown`）。
 
 ## 6. 部署与工程
 
@@ -135,7 +135,6 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 | 加密 provider | 强制 ring（instant-acme 与 reqwest 均关闭默认 aws-lc-rs） | 避免 cmake 构建依赖；必须 `init_crypto()` |
 | JSON 字段命名 | 以现有 `types.ts` 为准（部分 snake_case） | 契约稳定优先，见 `PLAN.md` §6 |
 | ID 规则 | 自增整数主键（`web-<id>` 代理名依赖域名 ID） | 单库单实例，无需雪花 ID |
-| 运行用户 | 容器默认 root，可用 `--user` + `chown` 切换 | 便于直接挂载宿主机 `./data` |
 | 单管理员 | 只有一个管理员账号，无用户管理模块 | 定位为个人 / 小团队运维面板 |
 | 前端 `views/` | 目录名为 `views`，不使用 `pages` | 与统一标准一致性已对齐（`web/src/views/`） |
 | 测试数量 | 239 个（2026-12-29） | 变更后需同步更新本文件与 `PROGRESS.md` 中的数字 |

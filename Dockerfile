@@ -35,7 +35,9 @@ FROM debian:bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tzdata nginx libnginx-mod-stream \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /data
+ && mkdir -p /data \
+ && useradd --system --uid 10001 --create-home --home-dir /home/frpcert frpcert \
+ && chown -R 10001:10001 /data
 
 COPY --from=builder /build/target/release/frpcert /usr/local/bin/frpcert
 
@@ -44,7 +46,8 @@ VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/usr/local/bin/frpcert", "healthcheck"]
 
-# v1 以 root 运行，便于直接挂载宿主机 ./data（见 PLAN.md §9）。
-# 如需非 root：docker run --user 1000:1000，并确保宿主机 data 目录属于 1000。
+# 非 root 运行（uid/gid 10001）。宿主机挂载的 ./data 需属于 10001（首次可执行：
+# docker run --rm -v "$(pwd)/data:/data" --entrypoint chown <镜像> -R 10001:10001 /data）。
+USER 10001:10001
 ENTRYPOINT ["/usr/local/bin/frpcert"]
 CMD ["serve"]

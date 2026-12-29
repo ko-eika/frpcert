@@ -15,8 +15,15 @@ import type { DataTableColumns, SelectOption } from 'naive-ui'
 import { errorMessage, http } from '../api/http'
 import type { DomainView, EventRow } from '../api/types'
 import InfoTip from '../components/InfoTip.vue'
+import { useAppStore } from '../stores/app'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
+const app = useAppStore()
+
+/** 英文界面优先显示英文文案；旧事件（message_en 为空）回退中文。 */
+function eventMessage(row: EventRow): string {
+  return app.locale === 'en' && row.message_en ? row.message_en : row.message
+}
 
 const PAGE_SIZE = 200
 const MAX_EVENTS = 500
@@ -123,15 +130,15 @@ async function refreshDomains() {
   }
 }
 
-const columns: DataTableColumns<EventRow> = [
+const columns = computed<DataTableColumns<EventRow>>(() => [
   {
-    title: '时间',
+    title: t('时间'),
     key: 'created_at',
     width: 170,
     render: (row) => formatTime(row.created_at),
   },
   {
-    title: '级别',
+    title: t('级别'),
     key: 'level',
     width: 84,
     render: (row) =>
@@ -142,18 +149,19 @@ const columns: DataTableColumns<EventRow> = [
       ),
   },
   {
-    title: '域名',
+    title: t('域名'),
     key: 'domain_id',
     width: 200,
     render: (row) => domainName(row.domain_id),
   },
   {
-    title: '消息',
+    title: t('消息'),
     key: 'message',
     minWidth: 320,
-    render: (row) => h(NText, { style: 'word-break: break-word' }, { default: () => row.message }),
+    render: (row) =>
+      h(NText, { style: 'word-break: break-word' }, { default: () => eventMessage(row) }),
   },
-]
+])
 
 onMounted(() => {
   void refresh()
@@ -219,7 +227,11 @@ onUnmounted(() => {
           {{ $t('加载更早') }}
         </n-button>
         <n-text depth="3">
-          {{ hasMore ? `已显示最近 ${events.length} 条` : `已加载全部 ${events.length} 条` }}
+          {{
+            hasMore
+              ? t('已显示最近 {0} 条', [events.length])
+              : t('已加载全部 {0} 条', [events.length])
+          }}
         </n-text>
       </n-el>
     </n-card>

@@ -62,6 +62,16 @@ impl WebhookKind {
         }
     }
 
+    /// 事件日志英文文案用的平台名。
+    pub fn label_en(self) -> &'static str {
+        match self {
+            Self::WeCom => "WeCom",
+            Self::DingTalk => "DingTalk",
+            Self::Feishu => "Feishu",
+            Self::Generic => "Generic Webhook",
+        }
+    }
+
     /// 构造请求体。`text` 为纯文本消息（含「FrpCert」标识）。
     pub fn payload(self, level: &str, title: &str, message: &str) -> Value {
         let text = format!("【FrpCert】{title}\n{message}");
@@ -259,7 +269,7 @@ impl Notifier {
         };
 
         let rows: Vec<EventRow> = match sqlx::query_as(
-            "SELECT id, domain_id, level, message, created_at FROM events \
+            "SELECT id, domain_id, level, message, message_en, created_at FROM events \
              WHERE id > ? ORDER BY id ASC LIMIT ?",
         )
         .bind(cursor)
@@ -289,11 +299,13 @@ impl Notifier {
                 }
                 Err(err) => {
                     let label = WebhookKind::detect(url).label();
+                    let label_en = WebhookKind::detect(url).label_en();
                     db::log_event(
                         &self.db,
                         None,
                         "warn",
                         &format!("通知发送失败（{label}）：{err}"),
+                        &format!("Failed to send notification ({label_en}): {err}"),
                     )
                     .await;
                 }
@@ -334,6 +346,7 @@ impl Notifier {
             None,
             "info",
             &format!("已发送 Webhook 测试通知（{}）", kind.label()),
+            &format!("Sent webhook test notification ({})", kind.label_en()),
         )
         .await;
         info!(platform = kind.label(), "已发送 Webhook 测试通知");
@@ -359,6 +372,7 @@ pub fn spawn_retention_task(db: Db, config: std::sync::Arc<crate::config::Config
                         None,
                         "info",
                         &format!("已清理 {deleted} 条超过 {days} 天的事件日志"),
+                        &format!("Purged {deleted} event log entries older than {days} days"),
                     )
                     .await;
                     info!(deleted, days, "清理过期事件日志完成");

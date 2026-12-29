@@ -10,6 +10,8 @@ pub struct EventRow {
     pub domain_id: Option<i64>,
     pub level: String,
     pub message: String,
+    /// 英文文案；2026-12-29 之前的旧事件为空串（前端回退中文）。
+    pub message_en: String,
     pub created_at: String,
 }
 
@@ -26,7 +28,7 @@ pub struct EventFilter {
 pub async fn list(pool: &SqlitePool, filter: &EventFilter) -> Result<Vec<EventRow>, sqlx::Error> {
     let limit = filter.limit.clamp(1, 500);
     let mut builder = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-        "SELECT id, domain_id, level, message, created_at FROM events",
+        "SELECT id, domain_id, level, message, message_en, created_at FROM events",
     );
     let mut has_where = false;
     if let Some(domain_id) = filter.domain_id {

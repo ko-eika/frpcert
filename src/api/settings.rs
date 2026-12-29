@@ -307,6 +307,14 @@ pub async fn update(
                             "（未安装，应用或重启时自动下载安装）"
                         }
                     ),
+                    &format!(
+                        "Selected frpc version {version}{}",
+                        if bin.is_file() {
+                            ""
+                        } else {
+                            " (not installed; downloaded and installed automatically on apply or restart)"
+                        }
+                    ),
                 )
                 .await;
                 current.frpc_version = version;
@@ -434,6 +442,7 @@ pub async fn update(
             None,
             "info",
             &format!("更新设置：{}", labels.join(", ")),
+            &format!("Updated settings: {}", labels.join(", ")),
         )
         .await;
         if changed.iter().any(|key| key.starts_with("cloud.")) {

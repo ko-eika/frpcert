@@ -151,6 +151,11 @@ pub async fn update_config(
         } else {
             "（未应用，等待「保存并应用」）"
         };
+        let suffix_en = if payload.apply {
+            ""
+        } else {
+            " (not applied; waiting for Save & Apply)"
+        };
         let counts = format!("+{} ~{} -{}", plan.added(), plan.updated(), plan.removed());
         let message = if changed.is_empty() {
             format!("从 frpc.toml 同步自定义代理{suffix}：{counts}")
@@ -165,7 +170,20 @@ pub async fn update_config(
                 changed.join(", ")
             )
         };
-        db::log_event(&state.db, None, "info", &message).await;
+        let message_en = if changed.is_empty() {
+            format!("Synced custom proxies from frpc.toml{suffix_en}: {counts}")
+        } else if proxies_changed {
+            format!(
+                "Parsed frpc.toml and updated settings{suffix_en}: {}; synced custom proxies {counts}",
+                changed.join(", ")
+            )
+        } else {
+            format!(
+                "Parsed frpc.toml and updated settings{suffix_en}: {}",
+                changed.join(", ")
+            )
+        };
+        db::log_event(&state.db, None, "info", &message, &message_en).await;
     }
     if payload.apply {
         state.trigger_apply();
@@ -281,6 +299,10 @@ pub async fn create_proxy(
         None,
         "info",
         &format!("新增自定义代理「{}」（{}）", parsed.name, parsed.proxy_type),
+        &format!(
+            "Added custom proxy \"{}\" ({})",
+            parsed.name, parsed.proxy_type
+        ),
     )
     .await;
     if payload.apply {
@@ -354,20 +376,29 @@ pub async fn update_proxy(
     custom_proxies::update(&state.db, id, &parsed, new_enabled).await?;
 
     let mut notes: Vec<String> = Vec::new();
+    let mut notes_en: Vec<String> = Vec::new();
     if existing.name != parsed.name {
         notes.push(format!("重命名为「{}」", parsed.name));
+        notes_en.push(format!("renamed to \"{}\"", parsed.name));
     }
     if content_changed {
         notes.push("更新配置".to_string());
+        notes_en.push("config updated".to_string());
     }
     if enabled_changed {
         notes.push(if new_enabled { "启用" } else { "停用" }.to_string());
+        notes_en.push(if new_enabled { "enabled" } else { "disabled" }.to_string());
     }
     db::log_event(
         &state.db,
         None,
         "info",
         &format!("修改自定义代理「{}」：{}", parsed.name, notes.join("、")),
+        &format!(
+            "Updated custom proxy \"{}\": {}",
+            parsed.name,
+            notes_en.join(", ")
+        ),
     )
     .await;
     if payload.apply {
@@ -401,6 +432,7 @@ pub async fn delete_proxy(
         None,
         "info",
         &format!("删除自定义代理「{}」（{proxy_type}）", existing.name),
+        &format!("Deleted custom proxy \"{}\" ({proxy_type})", existing.name),
     )
     .await;
     if query.apply {
@@ -481,6 +513,7 @@ pub async fn download(
         None,
         "info",
         &format!("已下载并安装 frpc {version}"),
+        &format!("Downloaded and installed frpc {version}"),
     )
     .await;
     Ok(Json(load_versions(&state).await?))
@@ -512,6 +545,7 @@ pub async fn delete_version(
         None,
         "info",
         &format!("已删除 frpc 版本 {version}"),
+        &format!("Deleted frpc version {version}"),
     )
     .await;
     Ok(Json(load_versions(&state).await?))

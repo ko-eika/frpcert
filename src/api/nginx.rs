@@ -152,6 +152,14 @@ pub async fn set_enabled(
             "{}内置 nginx",
             if payload.enabled { "启用" } else { "停用" }
         ),
+        &format!(
+            "{} built-in nginx",
+            if payload.enabled {
+                "Enabled"
+            } else {
+                "Disabled"
+            }
+        ),
     )
     .await;
     Ok(Json(state.nginx.status()))
@@ -201,6 +209,7 @@ pub async fn set_http_port(
         None,
         "info",
         &format!("Nginx HTTP 监听端口改为 {port}"),
+        &format!("Nginx HTTP listen port changed to {port}"),
     )
     .await;
     Ok(Json(state.nginx.status()))
@@ -302,6 +311,11 @@ pub async fn create_site(
             routes.len(),
             if payload.enabled { "" } else { "，已停用" }
         ),
+        &format!(
+            "Saved Nginx site {domain} ({} route(s){})",
+            routes.len(),
+            if payload.enabled { "" } else { ", disabled" }
+        ),
     )
     .await;
     Ok(Json(core::NginxSiteView::from(&row)))
@@ -350,6 +364,7 @@ pub async fn update_site(
         None,
         "info",
         &format!("修改 Nginx 站点 {domain}（{} 条路径）", routes.len()),
+        &format!("Updated Nginx site {domain} ({} route(s))", routes.len()),
     )
     .await;
     Ok(Json(core::NginxSiteView::from(&row)))
@@ -386,6 +401,15 @@ pub async fn toggle_site(
             if payload.enabled { "启用" } else { "停用" },
             row.domain
         ),
+        &format!(
+            "{} Nginx site {}",
+            if payload.enabled {
+                "Enabled"
+            } else {
+                "Disabled"
+            },
+            row.domain
+        ),
     )
     .await;
     Ok(Json(core::NginxSiteView::from(&row)))
@@ -416,6 +440,7 @@ pub async fn delete_site(
         None,
         "info",
         &format!("删除 Nginx 站点 {}", existing.domain),
+        &format!("Deleted Nginx site {}", existing.domain),
     )
     .await;
     Ok(Json(json!({ "ok": true })))
@@ -496,6 +521,13 @@ pub async fn create_stream(
                 "（已停用）"
             }
         ),
+        &format!(
+            "Saved Nginx TCP proxy: {}:{} → {}{}",
+            validated.listen_addr,
+            validated.listen_port,
+            validated.upstream,
+            if payload.enabled { "" } else { " (disabled)" }
+        ),
     )
     .await;
     Ok(Json(core::NginxStreamView::from(&row)))
@@ -548,6 +580,10 @@ pub async fn update_stream(
             "修改 Nginx TCP 代理：{}:{} → {}",
             validated.listen_addr, validated.listen_port, validated.upstream
         ),
+        &format!(
+            "Updated Nginx TCP proxy: {}:{} → {}",
+            validated.listen_addr, validated.listen_port, validated.upstream
+        ),
     )
     .await;
     Ok(Json(core::NginxStreamView::from(&row)))
@@ -597,6 +633,14 @@ pub async fn toggle_stream(
             "{} Nginx TCP 代理 {label}",
             if payload.enabled { "启用" } else { "停用" }
         ),
+        &format!(
+            "{} Nginx TCP proxy {label}",
+            if payload.enabled {
+                "Enabled"
+            } else {
+                "Disabled"
+            }
+        ),
     )
     .await;
     Ok(Json(core::NginxStreamView::from(&row)))
@@ -627,6 +671,10 @@ pub async fn delete_stream(
         "info",
         &format!(
             "删除 Nginx TCP 代理：{}:{} → {}",
+            existing.listen_addr, existing.listen_port, existing.upstream
+        ),
+        &format!(
+            "Deleted Nginx TCP proxy: {}:{} → {}",
             existing.listen_addr, existing.listen_port, existing.upstream
         ),
     )
@@ -700,6 +748,7 @@ pub async fn download_version(
         None,
         "info",
         &format!("已下载并安装 nginx {version}"),
+        &format!("Downloaded and installed nginx {version}"),
     )
     .await;
     Ok(Json(load_version_view(&state).await?))
@@ -732,6 +781,7 @@ pub async fn delete_version(
         None,
         "info",
         &format!("已删除 nginx 版本 {version}"),
+        &format!("Deleted nginx version {version}"),
     )
     .await;
     Ok(Json(load_version_view(&state).await?))
@@ -790,6 +840,13 @@ pub async fn set_version(
             format!("托管版本 {v}")
         }
     };
+    let label_en = |v: &str| {
+        if v.is_empty() {
+            "System nginx".to_string()
+        } else {
+            format!("Managed {v}")
+        }
+    };
     db::log_event(
         &state.db,
         None,
@@ -798,6 +855,11 @@ pub async fn set_version(
             "切换 nginx 版本：{} → {}",
             label(&previous),
             label(&version)
+        ),
+        &format!(
+            "Switched nginx version: {} → {}",
+            label_en(&previous),
+            label_en(&version)
         ),
     )
     .await;
@@ -834,6 +896,7 @@ pub async fn set_download_bases(
             None,
             "info",
             &format!("更新 nginx 下载源（{} 个）", bases.len()),
+            &format!("Updated nginx download sources ({})", bases.len()),
         )
         .await;
     }

@@ -12,6 +12,7 @@ use super::{ApiError, AppState, Authed};
 use crate::db;
 use crate::deploy::{
     self, DeployTargetRow, DeployTargetView, ValidatedTarget, config_summary, kind_label,
+    kind_label_en,
 };
 
 #[derive(Debug, Deserialize)]
@@ -90,6 +91,20 @@ fn describe(row: &DeployTargetRow) -> String {
     text
 }
 
+/// 事件日志英文文案用的目标描述（结构与 `describe` 对应）。
+fn describe_en(row: &DeployTargetRow) -> String {
+    let config: Value = serde_json::from_str(&row.config).unwrap_or(Value::Null);
+    let mut text = format!(
+        "{} ({})",
+        kind_label_en(&row.kind),
+        config_summary(&row.kind, &config)
+    );
+    if !row.name.is_empty() {
+        text.push_str(&format!(" · {}", row.name));
+    }
+    text
+}
+
 /// `GET /api/domains/{id}/targets`
 pub async fn list(
     State(state): State<AppState>,
@@ -126,6 +141,11 @@ pub async fn create(
         &format!(
             "新增证书同步目标：{}（域名 {}）",
             describe(&row),
+            domain.domain
+        ),
+        &format!(
+            "Added certificate sync target: {} (domain {})",
+            describe_en(&row),
             domain.domain
         ),
     )
@@ -171,6 +191,11 @@ pub async fn update(
             describe(&row),
             domain.domain
         ),
+        &format!(
+            "Updated certificate sync target: {} (domain {})",
+            describe_en(&row),
+            domain.domain
+        ),
     )
     .await;
     if row.enabled != 0 && payload.sync.unwrap_or(true) {
@@ -197,6 +222,11 @@ pub async fn delete(
         &format!(
             "删除证书同步目标：{}（域名 {}）",
             describe(&existing),
+            domain.domain
+        ),
+        &format!(
+            "Deleted certificate sync target: {} (domain {})",
+            describe_en(&existing),
             domain.domain
         ),
     )

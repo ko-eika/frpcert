@@ -230,6 +230,8 @@ export interface EventRow {
   domain_id: number | null
   level: string
   message: string
+  /** 英文文案；旧事件为空串时前端回退中文 message */
+  message_en: string
   created_at: string
 }
 

@@ -57,6 +57,7 @@ pub async fn login(
             None,
             "warn",
             &format!("登录失败（用户名：{shown}）"),
+            &format!("Login failed (username: {shown})"),
         )
         .await;
         return Err(ApiError::InvalidCredentials);
@@ -65,7 +66,7 @@ pub async fn login(
     state.limiter.reset();
     let claims = new_session(&state.config.admin_user, unix_now());
     let token = sign_session(state.config.session_secret.as_bytes(), &claims);
-    db::log_event(&state.db, None, "info", "登录成功").await;
+    db::log_event(&state.db, None, "info", "登录成功", "Logged in").await;
 
     let cookie = HeaderValue::from_str(&session_cookie_header(
         &token,
@@ -89,6 +90,7 @@ pub async fn logout(State(state): State<AppState>, authed: Authed) -> Result<Res
         None,
         "info",
         &format!("退出登录（{}）", authed.username),
+        &format!("Logged out ({})", authed.username),
     )
     .await;
     let cookie = HeaderValue::from_str(&clear_cookie_header(cookie_path(&state.config.base_path)))

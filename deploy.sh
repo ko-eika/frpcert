@@ -48,11 +48,17 @@ with open(dst, "w", encoding="utf-8") as f:
 PY
 chmod 600 "$TMP_ENV"
 
+mkdir -p data
+# 非 root 运行（镜像内 USER 10001:10001）：启动前先用临时容器把挂载的数据目录属主修正为 10001，
+# 这样从旧版（root 运行）升级或首次部署都不需要宿主机上有 root 权限。
+docker run --rm --user 0:0 -v "$(pwd)/data:/data" --entrypoint chown frpcert:latest -R 10001:10001 /data
+
 docker rm -f frpcert >/dev/null 2>&1 || true
 docker run -d \
   --name frpcert \
   --restart unless-stopped \
   --network host \
+  --user 10001:10001 \
   --env-file "$TMP_ENV" \
   -v "$(pwd)/data:/data" \
   --health-cmd "/usr/local/bin/frpcert healthcheck" \

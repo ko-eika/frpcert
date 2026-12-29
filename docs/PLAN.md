@@ -68,7 +68,7 @@
 
 ## 4. 数据模型（SQLite）
 
-迁移文件按序执行：`migrations/0001_init.sql` → `0002_custom_proxies.sql` → `0003_domain_cert_source.sql` → `0004_domain_proxy_name.sql` → `0005_dns_provider_and_deploy_targets.sql` → `0006_nginx.sql`。
+迁移文件按序执行：`migrations/0001_init.sql` → `0002_custom_proxies.sql` → `0003_domain_cert_source.sql` → `0004_domain_proxy_name.sql` → `0005_dns_provider_and_deploy_targets.sql` → `0006_nginx.sql` → `0007_event_message_en.sql`。
 
 | 表 | 主要列 / 键 | 说明 |
 |---|---|---|
@@ -76,7 +76,7 @@
 | `domains` | `id`, `domain`, `extra_domains`, `proxy_name`, `local_addr`, `host_header_rewrite`, `dns_provider`, `enabled`, `cert_source`, 证书解析缓存字段, `created_at`, `updated_at` | `cert_source`：`acme`（自动签发）/ `upload`（自定义上传、不自动续签）；`proxy_name` 空串表示默认 `web-<id>`；`dns_provider`：`aliyun`（默认）/ `tencent`，只在 `cert_source=acme` 时用于 DNS-01 |
 | `deploy_targets` | `id`, `domain_id`, `kind`, `name`, `enabled`, `config`(JSON), `last_status`, `last_error`, `last_sync_at`, `created_at`, `updated_at` | 每个域名可配多个同步目标；`kind` ∈ `aliyun_cdn`（`{domain}`）/ `aliyun_slb`（`{region_id, load_balancer_id, listener_port}`）/ `tencent_cdn`（`{domain}`）/ `tencent_clb`（`{region, load_balancer_id, listener_id}`）；`last_status` ∈ `pending/ok/error`；删除域名时级联删除 |
 | `custom_proxies` | `id`, `name` UNIQUE, `enabled`, `content`, `created_at`, `updated_at` | `content` 为完整 `[[proxies]]` TOML 块原文（保留注释）；无外键，靠冲突校验保证唯一 |
-| `events` | `id`, `domain_id`, `level`, `message`, `created_at` | 时间统一 UTC ISO8601 秒精度；`GET /api/events?before_id=` 游标分页 |
+| `events` | `id`, `domain_id`, `level`, `message`, `message_en`, `created_at` | 时间统一 UTC ISO8601 秒精度；`message_en` 为英文文案（空则前端回退 `message`）；`GET /api/events?before_id=` 游标分页 |
 | `nginx_sites` / `nginx_streams` | `id`, `domain` / `name`, 路径与前缀规则 / 监听地址与上游, `enabled`, 时间戳 | 迁移 `0006_nginx.sql`；内置 nginx 的 HTTP 站点与 TCP stream 代理；站点域名必须存在于 `domains`，改名同步、删除域名级联删除 |
 
 ## 5. 核心流程

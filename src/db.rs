@@ -44,14 +44,22 @@ pub fn now_iso() -> String {
     chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
-/// 追加一条事件日志。写失败只告警，不影响主流程。
-pub async fn log_event(pool: &Db, domain_id: Option<i64>, level: &str, message: &str) {
+/// 追加一条事件日志。`message` 为中文（兼容旧事件与 Webhook 通知），`message_en` 为英文文案。
+/// 写失败只告警，不影响主流程。
+pub async fn log_event(
+    pool: &Db,
+    domain_id: Option<i64>,
+    level: &str,
+    message: &str,
+    message_en: &str,
+) {
     let result = sqlx::query(
-        "INSERT INTO events (domain_id, level, message, created_at) VALUES (?, ?, ?, ?)",
+        "INSERT INTO events (domain_id, level, message, message_en, created_at) VALUES (?, ?, ?, ?, ?)",
     )
     .bind(domain_id)
     .bind(level)
     .bind(message)
+    .bind(message_en)
     .bind(now_iso())
     .execute(pool)
     .await;

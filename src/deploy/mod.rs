@@ -52,6 +52,17 @@ pub fn kind_label(kind: &str) -> &'static str {
     }
 }
 
+/// 事件日志英文文案用的平台名。
+pub fn kind_label_en(kind: &str) -> &'static str {
+    match kind {
+        KIND_ALIYUN_CDN => "Alibaba Cloud CDN",
+        KIND_ALIYUN_SLB => "Alibaba Cloud SLB",
+        KIND_TENCENT_CDN => "Tencent Cloud CDN",
+        KIND_TENCENT_CLB => "Tencent Cloud CLB",
+        _ => "Unknown platform",
+    }
+}
+
 pub fn normalize_kind(raw: &str) -> Result<&'static str, String> {
     let value = raw.trim().to_ascii_lowercase();
     match value.as_str() {
@@ -683,6 +694,9 @@ impl DeployManager {
         let config: Value = serde_json::from_str(&target.config).unwrap_or(Value::Null);
         let summary = config_summary(&target.kind, &config);
         let label = kind_label(&target.kind);
+        let label_en = kind_label_en(&target.kind);
+        let name_suffix_zh = if target.name.is_empty() { "" } else { " · " };
+        let name_suffix_en = if target.name.is_empty() { "" } else { " · " };
         match outcome {
             Ok(detail) => {
                 db::log_event(
@@ -690,8 +704,11 @@ impl DeployManager {
                     None,
                     "info",
                     &format!(
-                        "证书已同步到{label}：{domain}（{summary}）{}{}",
-                        if target.name.is_empty() { "" } else { " · " },
+                        "证书已同步到{label}：{domain}（{summary}）{name_suffix_zh}{}",
+                        target.name
+                    ),
+                    &format!(
+                        "Certificate synced to {label_en}: {domain} ({summary}){name_suffix_en}{}",
                         target.name
                     ),
                 )
@@ -706,6 +723,7 @@ impl DeployManager {
                     None,
                     "error",
                     &format!("证书同步失败：{label}（{domain} / {summary}）：{err}"),
+                    &format!("Certificate sync failed: {label_en} ({domain} / {summary}): {err}"),
                 )
                 .await;
             }

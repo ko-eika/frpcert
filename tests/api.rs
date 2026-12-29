@@ -192,7 +192,7 @@ async fn login_rejects_bad_credentials_and_records_event() {
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert!(response.headers().get(header::SET_COOKIE).is_none());
         let body = body_json(response).await;
-        assert_eq!(body["error"]["code"], "invalid_credentials");
+        assert_eq!(body["error"]["code"], "INVALID_CREDENTIALS");
         assert_eq!(body["error"]["message"], "用户名或密码错误");
     }
 
@@ -216,7 +216,7 @@ async fn malformed_login_body_returns_400_json() {
     let response = app.oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "bad_request");
+    assert_eq!(body["error"]["code"], "BAD_REQUEST");
 }
 
 #[tokio::test]
@@ -255,7 +255,7 @@ async fn me_logout_flow_enforces_csrf() {
     let response = app.clone().oneshot(logout(None)).await.unwrap();
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "forbidden");
+    assert_eq!(body["error"]["code"], "FORBIDDEN");
 
     let response = app
         .clone()
@@ -314,7 +314,7 @@ async fn login_is_rate_limited_after_repeated_failures() {
     assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
     assert!(response.headers().get(header::RETRY_AFTER).is_some());
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "too_many_requests");
+    assert_eq!(body["error"]["code"], "TOO_MANY_REQUESTS");
 
     let failures: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM events WHERE level = 'warn'")
         .fetch_one(&state.db)
@@ -382,6 +382,7 @@ async fn overview_requires_auth_and_reports_stats() {
     assert_eq!(body["domains"]["error"], 1);
     assert_eq!(body["frpc"]["running"], false);
     assert_eq!(body["recent_events"][0]["message"], "登录成功");
+    assert_eq!(body["recent_events"][0]["message_en"], "Logged in");
 }
 
 #[tokio::test]
@@ -421,7 +422,7 @@ async fn serves_embedded_frontend_with_spa_fallback() {
     let response = app.clone().oneshot(get("/api/nope")).await.unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "not_found");
+    assert_eq!(body["error"]["code"], "NOT_FOUND");
 }
 
 #[tokio::test]
@@ -673,7 +674,7 @@ async fn settings_are_validated_and_token_is_write_only() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "payload {bad}");
         let body = body_json(response).await;
-        assert_eq!(body["error"]["code"], "bad_request");
+        assert_eq!(body["error"]["code"], "BAD_REQUEST");
     }
 
     // 允许先选中尚未安装的托管版本：随后触发的 apply 会自动下载安装（此处下载源不可达 → 明确报错）
@@ -778,6 +779,21 @@ async fn settings_are_validated_and_token_is_write_only() {
                 .contains("已选择 frpc 版本 0.61.2（未安装，应用或重启时自动下载安装）")
         }),
         "应记录选择未安装版本的提示"
+    );
+    let selected = events
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|event| {
+            event["message"]
+                .as_str()
+                .unwrap_or("")
+                .starts_with("已选择 frpc 版本 0.61.2")
+        })
+        .expect("应有一条选择 frpc 版本的事件");
+    assert_eq!(
+        selected["message_en"],
+        "Selected frpc version 0.61.2 (not installed; downloaded and installed automatically on apply or restart)"
     );
 }
 
@@ -1247,7 +1263,14 @@ async fn notifier_dispatches_new_matching_events_and_never_leaks_webhook() {
     assert!(seen.lock().unwrap().is_empty());
 
     // 不命中规则的事件不发
-    db::log_event(&state.db, None, "info", "更新设置：acme.email").await;
+    db::log_event(
+        &state.db,
+        None,
+        "info",
+        "更新设置：acme.email",
+        "Updated settings: acme.email",
+    )
+    .await;
     assert_eq!(state.notifier.dispatch_pending().await, 1);
     assert!(seen.lock().unwrap().is_empty());
 
@@ -1257,6 +1280,7 @@ async fn notifier_dispatches_new_matching_events_and_never_leaks_webhook() {
         None,
         "error",
         "证书同步失败：阿里云 CDN（a.example.com）：模拟错误",
+        "Certificate sync failed: Alibaba Cloud CDN (a.example.com): mock error",
     )
     .await;
     db::log_event(
@@ -1264,6 +1288,7 @@ async fn notifier_dispatches_new_matching_events_and_never_leaks_webhook() {
         None,
         "info",
         "证书签发成功：a.example.com（颁发者 Test，有效期至 2027-03-27）",
+        "Certificate issued: a.example.com (issuer Test, valid until 2027-03-27)",
     )
     .await;
     db::log_event(
@@ -1271,9 +1296,17 @@ async fn notifier_dispatches_new_matching_events_and_never_leaks_webhook() {
         None,
         "warn",
         "证书到期提醒：b.example.com 即将到期（剩余 3 天，到期时间 2026-12-30）",
+        "Certificate expiry reminder: b.example.com expires soon (3 day(s) left, expires 2026-12-30)",
     )
     .await;
-    db::log_event(&state.db, None, "warn", "登录失败（用户名：admin）").await;
+    db::log_event(
+        &state.db,
+        None,
+        "warn",
+        "登录失败（用户名：admin）",
+        "Login failed (username: admin)",
+    )
+    .await;
     assert_eq!(state.notifier.dispatch_pending().await, 4);
     let received = seen.lock().unwrap().clone();
     assert_eq!(received.len(), 3, "{received:?}");
@@ -1302,7 +1335,14 @@ async fn notifier_dispatches_new_matching_events_and_never_leaks_webhook() {
     )
     .await
     .unwrap();
-    db::log_event(&state.db, None, "error", "frpc 应用失败：模拟").await;
+    db::log_event(
+        &state.db,
+        None,
+        "error",
+        "frpc 应用失败：模拟",
+        "frpc apply failed: mock",
+    )
+    .await;
     state.notifier.dispatch_pending().await;
     state.notifier.dispatch_pending().await;
     let messages: Vec<String> =
@@ -1354,7 +1394,7 @@ async fn domains_crud_validation_and_events() {
             .unwrap();
         assert_eq!(response.status(), StatusCode::BAD_REQUEST, "payload {bad}");
         let body = body_json(response).await;
-        assert_eq!(body["error"]["code"], "bad_request");
+        assert_eq!(body["error"]["code"], "BAD_REQUEST");
     }
 
     // 新增：域名 / 附加域名 / Host 改写都会被规范化
@@ -1400,7 +1440,7 @@ async fn domains_crud_validation_and_events() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::CONFLICT);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "conflict");
+    assert_eq!(body["error"]["code"], "CONFLICT");
 
     // 列表
     let response = app
@@ -2185,7 +2225,7 @@ async fn frpc_endpoints_report_status_and_apply() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "bad_request");
+    assert_eq!(body["error"]["code"], "BAD_REQUEST");
     assert!(body["error"]["message"].as_str().unwrap().contains("frps"));
 
     // 配置 frps + 添加带证书的域名
@@ -2781,7 +2821,7 @@ log.level = "warn"
             "content={bad:?}"
         );
         let body = body_json(response).await;
-        assert_eq!(body["error"]["code"], "bad_request");
+        assert_eq!(body["error"]["code"], "BAD_REQUEST");
         assert!(
             body["error"]["message"]
                 .as_str()
@@ -2808,7 +2848,7 @@ log.level = "warn"
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "bad_request");
+    assert_eq!(body["error"]["code"], "BAD_REQUEST");
 
     let level: Option<String> =
         sqlx::query_scalar("SELECT value FROM settings WHERE key = 'frpc.log.level'")
@@ -3496,7 +3536,7 @@ async fn base_path_serves_panel_under_prefix() {
     let response = app.clone().oneshot(get("/frpcert/api/nope")).await.unwrap();
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     let body = body_json(response).await;
-    assert_eq!(body["error"]["code"], "not_found");
+    assert_eq!(body["error"]["code"], "NOT_FOUND");
 
     // 设置视图里能看到当前前缀。
     let response = app
