@@ -171,7 +171,7 @@ defineExpose({ openCreate, openEdit })
 </script>
 
 <template>
-  <n-drawer v-model:show="drawerOpen" :width="480" placement="right">
+  <n-drawer v-model:show="drawerOpen" width="min(480px, 100vw)" placement="right">
     <n-drawer-content :title="editingId === null ? '新增域名' : '编辑域名'" closable>
       <n-form label-placement="top" @submit.prevent="save">
         <n-form-item required>

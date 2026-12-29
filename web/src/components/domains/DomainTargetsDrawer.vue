@@ -403,7 +403,7 @@ defineExpose({ open })
 <template>
   <n-drawer
     :show="targetsDomain !== null"
-    :width="760"
+    width="min(760px, 100vw)"
     placement="right"
     @update:show="onTargetsDrawerShow"
   >
@@ -469,7 +469,7 @@ defineExpose({ open })
   <n-modal
     :show="targetEditorOpen"
     preset="card"
-    style="width: 520px"
+    style="width: min(520px, calc(100vw - 24px))"
     :title="editingTargetId === null ? '新增同步目标' : '编辑同步目标'"
     @update:show="(show: boolean) => (targetEditorOpen = show)"
   >
@@ -573,7 +573,7 @@ defineExpose({ open })
   <n-modal
     :show="targetToDelete !== null"
     preset="card"
-    style="width: 420px"
+    style="width: min(420px, calc(100vw - 24px))"
     :title="`删除同步目标：${targetToDelete?.kind_label ?? ''}`"
     @update:show="onTargetDeleteModalShow"
   >

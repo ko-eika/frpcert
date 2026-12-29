@@ -93,8 +93,8 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 - **主题变量**：唯一令牌来源是 `web/src/theme.ts`（`THEME_COLORS` 8 组预设 + 自定义 hex、`NEUTRALS` 浅/深两套、`themeOverridesFor(color, isDark)`、`cssVarsFor(color, isDark)`）与 `web/src/style.css` 的 `:root` / `[data-theme='dark']` 默认值；样式里颜色一律用 `--fc-*` 变量（`--fc-primary`、`--fc-text*`、`--fc-surface*`、`--fc-border*`、`--fc-error` 等）或 `color-mix(in srgb, var(--fc-primary) N%, transparent)`，不硬编码十六进制 / rgba；浅色 / 深色 / 跟随系统三态，外观偏好（主题模式、主题色、语言）统一在 `web/src/stores/app.ts`，写 `<html data-theme>` 与 `--fc-*` 变量；首屏由 `index.html` 内联脚本提前写 `data-theme` 防闪烁。
 - **说明文字**：标题 / 标签 / 卡片的解释统一挂 `InfoTip.vue`（「?」图标 + `n-tooltip`），不要把大段说明堆在页面里。
 - **数据层**：`web/src/api/http.ts`（axios 拦截器自动带 `X-CSRF-Token`、401 跳登录、baseURL 跟随 `BASE_PATH`）；类型集中在 `web/src/api/types.ts`，前端只依赖 HTTP JSON 契约；状态在 `web/src/stores/`。
-- **页面组织**：`views/*.vue` 按菜单一页一文件：`Dashboard.vue`（首页）、`Domains.vue`、`Frpc.vue`（穿透服务）、`Nginx.vue`（反代服务）、`Settings.vue`、`Events.vue`、`Help.vue`；弹窗与下拉组件放 `components/`；**不要把视图拆成 `pages/`**。
-- **表单**：数字输入绑定 `number | null`；`n-layout` 内层需 `height:100%` + flex 列，滚动只发生在内容区（见 `MainLayout.vue`）。
+- **页面组织**：`views/*.vue` 按菜单一页一文件：`Overview.vue`（首页）、`Domains.vue`、`Frpc.vue`（穿透服务）、`Nginx.vue`（反代服务）、`Settings.vue`、`Events.vue`、`Help.vue`；弹窗与下拉组件放 `components/`；**不要把视图拆成 `pages/`**。
+- **表单与布局**：数字输入绑定 `number | null`；`MainLayout.vue` 用 grid 外壳（`app-shell`）+ 独立 `components/AppSidebar.vue`，桌面侧栏 248px / 收起 64px（收起态持久化在 `fc-sidebar-collapsed`），主区为「顶栏 + 可滚动内容区」且滚动只发生在内容区；`≤768px` 侧栏隐藏，顶栏菜单按钮打开 `n-drawer` 抽屉复用 `AppSidebar`（`:show-brand/:show-toggle=false`），路由切换自动收起；弹窗与抽屉宽度统一用 `min(Npx, 100vw)` / `maxWidth: 94vw` 适配窄屏。
 - **国际化**：`vue-i18n`（`legacy: false`），中文原文即键（`t('中文')` / 模板 `$t('中文')`），`web/src/i18n/zh-CN.ts` 为空对象、`web/src/i18n/en.ts` 收录英文词条，未收录键回退中文原文；语言偏好存 `localStorage`（`fc-locale`），同步 `<html lang>` 与路由标题；用户可见错误信息直接展示后端 `message`。
 - **页面拆分（v0.2.0）**：大视图拆到 `components/<domain>/`（`domains/`、`settings/`、`frpc/`、`nginx/`），跨组件共享状态放 `web/src/stores/`（`frpc.ts`、`nginx.ts`），格式化工具放 `web/src/utils/format.ts`；单文件目标 ≤600 行（`Help.vue` 为内容页例外）。模板组件由 `unplugin-vue-components` 自动引入，`h()` 渲染函数与 hooks 仍需手动 import。
 

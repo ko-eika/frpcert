@@ -173,16 +173,14 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* ---------- 顶栏用户菜单：外观选项（菜单 teleport 到 body，scoped 样式不生效，这里写全局） ---------- */
-.user-menu {
-  min-width: 208px;
-}
-
+/* ---------- 侧栏底部用户面板：菜单 teleport 到 body，scoped 样式不生效，这里写全局 ---------- */
+/* 子菜单选项：行尾放勾标（不用前缀槽，避免有图标 / 色块的行文字对不齐）；
+   勾标用中性文字色而非主题色，深浅底上都清晰 */
 .appearance-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
 .appearance-option-check {
@@ -190,6 +188,51 @@ body {
   color: var(--fc-text);
   font-weight: 700;
   line-height: 1;
+}
+
+/* 与侧栏内容区同宽（248 - 12*2）：左缘贴着侧栏内边距起，面板与侧栏齐平 */
+.user-menu {
+  width: 224px;
+}
+
+/* 首行是账号卡片：下拉项默认固定高度 32px，两行内容会溢出压到下一行，
+   这里恢复自适应高度；同时隐藏首行的图标前缀 / 箭头后缀空槽（naive 因同级行有图标
+   把首行也撑出 36px 前缀），卡片贴边、自己给统一内边距，与图标列对齐，避免双重内边距 */
+.user-menu > .n-dropdown-option:first-child .n-dropdown-option-body {
+  height: auto;
+  line-height: 1.4;
+}
+
+.user-menu > .n-dropdown-option:first-child .n-dropdown-option-body__prefix,
+.user-menu > .n-dropdown-option:first-child .n-dropdown-option-body__suffix {
+  display: none;
+}
+
+.user-dropdown-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 12px;
+}
+
+.user-dropdown-avatar {
+  flex-shrink: 0;
+}
+
+.user-dropdown-meta {
+  min-width: 0;
+}
+
+.user-dropdown-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-dropdown-role {
+  font-size: 12px;
+  opacity: 0.65;
 }
 
 .appearance-color-icon {

@@ -43,7 +43,7 @@ defineExpose({ open })
   <n-modal
     :show="renewTarget !== null"
     preset="card"
-    style="width: 460px"
+    style="width: min(460px, calc(100vw - 24px))"
     :title="`立即续签 ${renewTarget?.domain ?? ''}`"
     @update:show="onRenewModalShow"
   >

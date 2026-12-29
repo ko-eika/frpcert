@@ -14,6 +14,7 @@ export type ThemeMode = 'auto' | 'light' | 'dark'
 const MODE_KEY = 'fc-theme-mode'
 const COLOR_KEY = 'fc-theme-color'
 const LOCALE_KEY = 'fc-locale'
+const COLLAPSED_KEY = 'fc-sidebar-collapsed'
 
 function readMode(): ThemeMode {
   const value = localStorage.getItem(MODE_KEY)
@@ -40,6 +41,9 @@ export const useAppStore = defineStore('app', () => {
   const color = ref<ThemeColor>(readColor())
   const isCustomColor = computed(() => !isThemeColorKey(color.value))
   const locale = ref<AppLocale>(i18n.global.locale.value as AppLocale)
+
+  // 侧边栏收起状态（仅桌面，移动端改用抽屉）
+  const collapsed = ref(localStorage.getItem(COLLAPSED_KEY) === '1')
 
   const systemDark = ref(
     window.matchMedia('(prefers-color-scheme: dark)').matches,
@@ -69,6 +73,9 @@ export const useAppStore = defineStore('app', () => {
 
   watch(mode, (value) => localStorage.setItem(MODE_KEY, value))
   watch(color, (value) => localStorage.setItem(COLOR_KEY, value))
+  watch(collapsed, (value) =>
+    localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0'),
+  )
   watch(
     locale,
     (value) => {
@@ -94,6 +101,9 @@ export const useAppStore = defineStore('app', () => {
   function setLocale(value: AppLocale): void {
     locale.value = value
   }
+  function setCollapsed(value: boolean): void {
+    collapsed.value = value
+  }
 
   return {
     mode,
@@ -102,8 +112,10 @@ export const useAppStore = defineStore('app', () => {
     locale,
     isDark,
     isZh,
+    collapsed,
     setMode,
     setColor,
     setLocale,
+    setCollapsed,
   }
 })

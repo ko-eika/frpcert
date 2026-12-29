@@ -42,7 +42,7 @@ defineExpose({ open })
 </script>
 
 <template>
-  <n-modal v-model:show="detailOpen" preset="card" style="width: 580px">
+  <n-modal v-model:show="detailOpen" preset="card" style="width: min(580px, calc(100vw - 24px))">
     <template #header>
       <n-el tag="span" class="card-title">
         {{ $t('证书详情') }} {{ detailDomain?.domain ?? '' }}

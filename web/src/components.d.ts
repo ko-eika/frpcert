@@ -12,6 +12,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AcmeRenewCards: typeof import('./components/settings/AcmeRenewCards.vue')['default']
+    AppSidebar: typeof import('./components/AppSidebar.vue')['default']
     CertDetailModal: typeof import('./components/domains/CertDetailModal.vue')['default']
     CertStatusTag: typeof import('./components/CertStatusTag.vue')['default']
     CloudCredentialsCard: typeof import('./components/settings/CloudCredentialsCard.vue')['default']
@@ -37,6 +38,7 @@ declare module 'vue' {
     NDialogProvider: typeof import('naive-ui')['NDialogProvider']
     NDrawer: typeof import('naive-ui')['NDrawer']
     NDrawerContent: typeof import('naive-ui')['NDrawerContent']
+    NDropdown: typeof import('naive-ui')['NDropdown']
     NEl: typeof import('naive-ui')['NEl']
     NEmpty: typeof import('naive-ui')['NEmpty']
     NFlex: typeof import('naive-ui')['NFlex']
@@ -50,6 +52,7 @@ declare module 'vue' {
     NginxVersionSelect: typeof import('./components/NginxVersionSelect.vue')['default']
     NInput: typeof import('naive-ui')['NInput']
     NInputNumber: typeof import('naive-ui')['NInputNumber']
+    NMenu: typeof import('naive-ui')['NMenu']
     NMessageProvider: typeof import('naive-ui')['NMessageProvider']
     NModal: typeof import('naive-ui')['NModal']
     NNotificationProvider: typeof import('naive-ui')['NNotificationProvider']
@@ -61,6 +64,7 @@ declare module 'vue' {
     NSwitch: typeof import('naive-ui')['NSwitch']
     NTag: typeof import('naive-ui')['NTag']
     NText: typeof import('naive-ui')['NText']
+    NTooltip: typeof import('naive-ui')['NTooltip']
     RenewConfirmModal: typeof import('./components/domains/RenewConfirmModal.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']

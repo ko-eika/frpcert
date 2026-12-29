@@ -47,7 +47,7 @@ defineExpose({ open })
   <n-modal
     :show="deleteTarget !== null"
     preset="card"
-    style="width: 420px"
+    style="width: min(420px, calc(100vw - 24px))"
     :title="`删除域名 ${deleteTarget?.domain ?? ''}`"
     @update:show="onDeleteModalShow"
   >

@@ -795,6 +795,10 @@ const messages: Record<string, string> = {
   "同步失败": "Sync failed",
   "待同步": "Pending sync",
   "已过期": "Expired",
+  "管理员": "Administrator",
+  "展开侧边栏": "Expand sidebar",
+  "收起侧边栏": "Collapse sidebar",
+  "打开导航菜单": "Open navigation",
 }
 
 export default messages

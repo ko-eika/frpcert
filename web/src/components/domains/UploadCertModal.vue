@@ -81,7 +81,7 @@ defineExpose({ open })
   <n-modal
     :show="uploadTarget !== null"
     preset="card"
-    style="width: 540px"
+    style="width: min(540px, calc(100vw - 24px))"
     @update:show="onUploadModalShow"
   >
     <template #header>
