@@ -192,6 +192,8 @@
 | `v0.3.0` | 外观与国际化对齐 EikaBill：主题模式（浅 / 深 / 跟随系统）、8 组主题色 + 自定义色、vue-i18n（zh-CN / en）与界面语言切换、用户菜单外观入口、首屏防闪烁 | MINOR | ✅ 2026-12-29 已发布（`preview` 开发 → `master` 发布提交 + 附注标签 `v0.3.0`） |
 | `v0.3.1` | 侧栏对齐 EikaBill 与移动端适配：抽出 `components/AppSidebar.vue`（品牌 + 菜单 + 底部用户面板/外观菜单），桌面收起态持久化，≤768px 改抽屉导航，弹窗/抽屉窄屏自适应宽度 | PATCH | ✅ 2026-12-29 已发布（`preview` 开发 → `master` 发布提交 + 附注标签 `v0.3.1`） |
 | `v0.3.2` | 帮助页国际化补齐：脚本内静态数据（目录 / 五步上手 / 页面导览 / 证书状态 / 环境变量 / FAQ / 配置引导）改为 `computed` + `t()`，模板残留标点与代码块注释包 `$t`，英文界面零中文残留 | PATCH | ✅ 2026-12-29 已发布（`preview` 开发 → `master` 发布提交 + 附注标签 `v0.3.2`） |
+| `v0.4.0` | 事件英文文案（迁移 `0007_event_message_en.sql`，`events.message_en`，前端英文界面优先展示）、`ApiError` 错误码统一大写 `UPPER_SNAKE_CASE`、容器非 root 运行 | MINOR | ✅ 2026-12-29 已发布（`preview` → `master` 单条发布提交 + 附注标签 `v0.4.0`；部署时发现宿主 CA 文件权限与 UID 10000+ 网络受限，由 `v0.4.1` 修复） |
+| `v0.4.1` | 修复非 root 运行：镜像内 `ca-certificates.crt` / `Shanghai` 显式 `chmod 0644`，运行用户由 10001 改为 9999（`Dockerfile` / `image/Dockerfile` / `deploy.sh` 同步），同步文档与踩坑记录 | PATCH | ✅ 2026-12-29 已发布（`master` 发布提交 + 附注标签 `v0.4.1`）并部署 evo |
 
 > 版本级别判定（不兼容 → MAJOR；向后兼容新功能 → MINOR；仅修复 → PATCH）见 [`CONTRIBUTING.md`](../CONTRIBUTING.md) §0。
 

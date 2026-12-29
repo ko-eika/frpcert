@@ -63,7 +63,7 @@ read -s "?管理员密码: " PW; printf %s "$PW" | docker run --rm -i frpcert:la
 - 容器使用 `--network host`（frpc 需要访问宿主机上的 `127.0.0.1:<port>` 后端服务）；frps 留在云服务器，`vhostHTTPSPort = 443`。
 - 不要用 docker compose 启动：Compose v2 会把环境变量转成 map 下发，容器内环境变量顺序每次重建随机；`docker run --env-file` 会保留 `.env` 行顺序。
 - 数据都在 `./data`（容器内 `/data`）：`app.db`、`frpc.toml`、`frpc.toml.bak`、`certs/<domain>/`、`acme/`、`nginx/`、`frpc/versions/`、`nginx/versions/`。**备份整个 `data/` 目录即可**。
-- 容器以非 root（uid/gid `10001`）运行；`deploy.sh` 启动前会用临时容器把 `./data` 属主修正为 `10001`（从旧版 root 运行升级或手工 `docker run` 时同样需要 `chown -R 10001:10001 data`）。
+- 容器以非 root（uid/gid `9999`）运行；`deploy.sh` 启动前会用临时容器把 `./data` 属主修正为 `9999`（从旧版 root 运行升级或手工 `docker run` 时同样需要 `chown -R 9999:9999 data`）。
 
 ### 云 API 权限
 

@@ -36,8 +36,9 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tzdata nginx libnginx-mod-stream \
  && rm -rf /var/lib/apt/lists/* \
  && mkdir -p /data \
- && useradd --system --uid 10001 --create-home --home-dir /home/frpcert frpcert \
- && chown -R 10001:10001 /data
+ && groupadd --gid 9999 frpcert \
+ && useradd --uid 9999 --gid 9999 --create-home --home-dir /home/frpcert --shell /usr/sbin/nologin frpcert \
+ && chown -R 9999:9999 /data
 
 COPY --from=builder /build/target/release/frpcert /usr/local/bin/frpcert
 
@@ -46,8 +47,8 @@ VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["/usr/local/bin/frpcert", "healthcheck"]
 
-# 非 root 运行（uid/gid 10001）。宿主机挂载的 ./data 需属于 10001（首次可执行：
-# docker run --rm -v "$(pwd)/data:/data" --entrypoint chown <镜像> -R 10001:10001 /data）。
-USER 10001:10001
+# 非 root 运行（uid/gid 9999）。宿主机挂载的 ./data 需属于 9999（首次可执行：
+# docker run --rm -v "$(pwd)/data:/data" --entrypoint chown <镜像> -R 9999:9999 /data）。
+USER 9999:9999
 ENTRYPOINT ["/usr/local/bin/frpcert"]
 CMD ["serve"]

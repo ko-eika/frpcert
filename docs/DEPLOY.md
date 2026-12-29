@@ -74,7 +74,7 @@ docker ps --filter name=frpcert            # 应为 Up ... (healthy)
 curl -fsS http://127.0.0.1:8100/api/healthz # {"status":"ok",...}
 ```
 
-- `deploy.sh` 会 `docker build -t frpcert:latest ./image`（仓库根目录则为 `.`），先用临时容器把 `./data` 属主修正为 `10001:10001`（`docker run --rm --user 0:0 -v $(pwd)/data:/data --entrypoint chown frpcert:latest -R 10001:10001 /data`），再 `docker rm -f frpcert` 并以 `--user 10001:10001` 执行 `docker run -d --name frpcert --restart unless-stopped --network host --env-file <临时文件> -v $(pwd)/data:/data --health-cmd ... frpcert:latest`（临时文件由 `.env` 去掉外层引号生成，使用后自动删除）。仓库与 evo 共用同一份脚本。容器以**非 root（uid/gid 10001）**运行，frpcert 及其子进程（frpc、nginx）均为该用户。
+- `deploy.sh` 会 `docker build -t frpcert:latest ./image`（仓库根目录则为 `.`），先用临时容器把 `./data` 属主修正为 `9999:9999`（`docker run --rm --user 0:0 -v $(pwd)/data:/data --entrypoint chown frpcert:latest -R 9999:9999 /data`），再 `docker rm -f frpcert` 并以 `--user 9999:9999` 执行 `docker run -d --name frpcert --restart unless-stopped --network host --env-file <临时文件> -v $(pwd)/data:/data --health-cmd ... frpcert:latest`（临时文件由 `.env` 去掉外层引号生成，使用后自动删除）。仓库与 evo 共用同一份脚本。容器以**非 root（uid/gid 9999）**运行，frpcert 及其子进程（frpc、nginx）均为该用户。
 - **为什么不用 docker compose 启动**：Docker Compose v2 会把 `environment` / `env_file` 转成 Go map 再下发，容器 `Config.Env` 的顺序每次创建都会随机变化（Docker UI「环境变量」列表看到的乱序就来自这里）。`docker run --env-file` 会保留 `.env` 的行顺序，因此 Docker UI 里顺序固定为「必需 → 启动参数」，与 `.env` 分组一致（共 7 项；其余配置都在系统设置里，不再有云凭证 / ACME / 续签 / 检查间隔等环境变量）。`.env` 里的值可以用单/双引号包裹（如含 `$` 的 `ADMIN_PASSWORD`），`deploy.sh` 会按 compose 规则去掉外层引号；不要在 `.env` 里写行内注释。仓库已移除 `docker-compose.yml`，evo 部署目录也没有该文件。
 - 镜像不预装任何 frpc 版本：首次启动后在面板「穿透服务」页的版本下拉里挑选合适的版本点「安装并使用」下载安装。
 - 面板里重新选择 / 下载的 frpc 版本会装在 `/data/frpc/versions/<x.y.z>/frpc`，重启容器后保留。
