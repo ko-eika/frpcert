@@ -96,6 +96,8 @@ cd web && npm run typecheck                  # vue-tsc（npm run build 已包含
 - **页面组织**：`views/*.vue` 按菜单一页一文件：`Overview.vue`（首页）、`Domains.vue`、`Frpc.vue`（穿透服务）、`Nginx.vue`（反代服务）、`Settings.vue`、`Events.vue`、`Help.vue`；弹窗与下拉组件放 `components/`；**不要把视图拆成 `pages/`**。
 - **表单与布局**：数字输入绑定 `number | null`；`MainLayout.vue` 用 grid 外壳（`app-shell`）+ 独立 `components/AppSidebar.vue`，桌面侧栏 248px / 收起 64px（收起态持久化在 `fc-sidebar-collapsed`），主区为「顶栏 + 可滚动内容区」且滚动只发生在内容区；`≤768px` 侧栏隐藏，顶栏菜单按钮打开 `n-drawer` 抽屉复用 `AppSidebar`（`:show-brand/:show-toggle=false`），路由切换自动收起；弹窗与抽屉宽度统一用 `min(Npx, 100vw)` / `maxWidth: 94vw` 适配窄屏。
 - **国际化**：`vue-i18n`（`legacy: false`），中文原文即键（`t('中文')` / 模板 `$t('中文')`），`web/src/i18n/zh-CN.ts` 为空对象、`web/src/i18n/en.ts` 收录英文词条，未收录键回退中文原文；语言偏好存 `localStorage`（`fc-locale`），同步 `<html lang>` 与路由标题；用户可见错误信息直接展示后端 `message`。
+  - 模板里的**静态数据数组**（目录、步骤、FAQ 等）必须写成 `computed` 并用 `t()` 取值，否则语言切换不会刷新；带插值的文案用 `t('… {0} …', [值])`，键里不要嵌 `{name}` 形态的示例文本（会被当作插值占位符），应拆成多段 `$t`。
+  - 模板中 `$t()` 之外**不得残留中文**（含中文标点、`<pre>` 代码块注释、路径占位符如 `<域名>`）；新增页面按英文界面零中文残留自检。
 - **页面拆分（v0.2.0）**：大视图拆到 `components/<domain>/`（`domains/`、`settings/`、`frpc/`、`nginx/`），跨组件共享状态放 `web/src/stores/`（`frpc.ts`、`nginx.ts`），格式化工具放 `web/src/utils/format.ts`；单文件目标 ≤600 行（`Help.vue` 为内容页例外）。模板组件由 `unplugin-vue-components` 自动引入，`h()` 渲染函数与 hooks 仍需手动 import。
 
 ## 5. 安全基线（本项目清单）

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   NAlert,
   NButton,
@@ -56,247 +57,248 @@ interface GuideStep {
 }
 
 const router = useRouter()
+const { t } = useI18n()
 
-const toc: TocItem[] = [
-  { id: 'intro', title: '这是什么' },
-  { id: 'quickstart', title: '五步上手' },
-  { id: 'guide', title: '配置引导' },
-  { id: 'pages', title: '页面导览' },
-  { id: 'certs', title: '证书管理' },
-  { id: 'frpc', title: 'frpc 与代理' },
-  { id: 'nginx', title: 'Nginx 与 TCP 代理' },
-  { id: 'env', title: '环境变量速查' },
-  { id: 'deploy', title: '部署与备份' },
-  { id: 'faq', title: '常见问题' },
-  { id: 'security', title: '安全须知' },
-  { id: 'limits', title: '当前限制' },
-]
+const toc = computed<TocItem[]>(() => [
+  { id: 'intro', title: t('这是什么') },
+  { id: 'quickstart', title: t('五步上手') },
+  { id: 'guide', title: t('配置引导') },
+  { id: 'pages', title: t('页面导览') },
+  { id: 'certs', title: t('证书管理') },
+  { id: 'frpc', title: t('frpc 与代理') },
+  { id: 'nginx', title: t('Nginx 与 TCP 代理') },
+  { id: 'env', title: t('环境变量速查') },
+  { id: 'deploy', title: t('部署与备份') },
+  { id: 'faq', title: t('常见问题') },
+  { id: 'security', title: t('安全须知') },
+  { id: 'limits', title: t('当前限制') },
+])
 
-const quickSteps = [
+const quickSteps = computed(() => [
   {
-    title: '部署并登录',
-    desc: '写好 .env（会话密钥、管理员密码等启动参数）后启动容器，用 ADMIN_USER + 密码登录管理页，再到「系统设置」填写云平台 API 凭证。',
+    title: t('部署并登录'),
+    desc: t('写好 .env（会话密钥、管理员密码等启动参数）后启动容器，用 ADMIN_USER + 密码登录管理页，再到「系统设置」填写云平台 API 凭证。'),
     to: '',
     action: '',
   },
   {
-    title: '看一遍配置引导',
-    desc: '本页「配置引导」会实时告诉你哪一步还没配好，并给出跳转按钮。',
+    title: t('看一遍配置引导'),
+    desc: t('本页「配置引导」会实时告诉你哪一步还没配好，并给出跳转按钮。'),
     to: '',
     action: '',
   },
   {
-    title: '连接 frps 并确认 frpc',
-    desc: '在「穿透服务」填写 frps 地址、控制端口与认证 token，确认 frpc 版本后点「应用并重启」。',
+    title: t('连接 frps 并确认 frpc'),
+    desc: t('在「穿透服务」填写 frps 地址、控制端口与认证 token，确认 frpc 版本后点「应用并重启」。'),
     to: '/frpc',
-    action: '去穿透服务',
+    action: t('去穿透服务'),
   },
   {
-    title: '添加域名',
-    desc: '在「域名管理」填主域名、附加域名、后端地址（如 127.0.0.1:8080），选择「自动签发」或「自定义上传」。',
+    title: t('添加域名'),
+    desc: t('在「域名管理」填主域名、附加域名、后端地址（如 127.0.0.1:8080），选择「自动签发」或「自定义上传」。'),
     to: '/domains',
-    action: '去域名管理',
+    action: t('去域名管理'),
   },
   {
-    title: '验证 HTTPS',
-    desc: '域名状态变为「有效」后，FrpCert 已把证书写进 frpc.toml 并重启 frpc，访问 https://你的域名 即可。',
+    title: t('验证 HTTPS'),
+    desc: t('域名状态变为「有效」后，FrpCert 已把证书写进 frpc.toml 并重启 frpc，访问 https://你的域名 即可。'),
     to: '/events',
-    action: '看日志列表',
+    action: t('看日志列表'),
   },
-]
+])
 
-const pageRows = [
+const pageRows = computed(() => [
   {
-    name: '首页',
-    desc: 'frpc 进程、已启用域名、即将过期、异常证书 4 个统计卡 + 最近事件；每 10 秒自动刷新。',
+    name: t('首页'),
+    desc: t('frpc 进程、已启用域名、即将过期、异常证书 4 个统计卡 + 最近事件；每 10 秒自动刷新。'),
     to: '/',
   },
   {
-    name: '穿透服务',
-    desc: 'frpc 进程状态与控制、frps 连接与传输/日志配置、代理配置（自动生成 + 自定义代理）、frpc.toml 查看与编辑、frpc 版本与下载源。',
+    name: t('穿透服务'),
+    desc: t('frpc 进程状态与控制、frps 连接与传输/日志配置、代理配置（自动生成 + 自定义代理）、frpc.toml 查看与编辑、frpc 版本与下载源。'),
     to: '/frpc',
   },
   {
-    name: '域名管理',
-    desc: '域名列表（证书状态、剩余天数、启用开关），行内可续签 / 上传证书 / 详情 / 编辑 / 删除；每 15 秒刷新。',
+    name: t('域名管理'),
+    desc: t('域名列表（证书状态、剩余天数、启用开关），行内可续签 / 上传证书 / 详情 / 编辑 / 删除；每 15 秒刷新。'),
     to: '/domains',
   },
   {
-    name: '反代服务',
-    desc: '可选开启的内置 nginx：HTTP 站点（按域名与路径反代到本机 / 局域网服务）、TCP 端口代理（stream）、nginx 版本与下载源（nginx.org 官方包）、运行状态、nginx.conf 只读预览与日志。',
+    name: t('反代服务'),
+    desc: t('可选开启的内置 nginx：HTTP 站点（按域名与路径反代到本机 / 局域网服务）、TCP 端口代理（stream）、nginx 版本与下载源（nginx.org 官方包）、运行状态、nginx.conf 只读预览与日志。'),
     to: '/nginx',
   },
   {
-    name: '系统设置',
-    desc: '云平台 API 凭证（阿里云 / 腾讯云）、ACME 邮箱与 staging 开关、续签天数与检查间隔、只读启动配置；配置引导与说明在「帮助」页。',
+    name: t('系统设置'),
+    desc: t('云平台 API 凭证（阿里云 / 腾讯云）、ACME 邮箱与 staging 开关、续签天数与检查间隔、只读启动配置；配置引导与说明在「帮助」页。'),
     to: '/settings',
   },
   {
-    name: '日志列表',
-    desc: '配置应用、证书签发、frpc 运行等事件；可按级别（信息 / 警告 / 错误）和域名筛选，每 15 秒刷新。',
+    name: t('日志列表'),
+    desc: t('配置应用、证书签发、frpc 运行等事件；可按级别（信息 / 警告 / 错误）和域名筛选，每 15 秒刷新。'),
     to: '/events',
   },
-]
+])
 
-const certStatusRows = [
-  { label: '未签发', desc: '还没有证书：域名未启用、未配置签发凭证，或签发还没开始。' },
-  { label: '签发中', desc: '正在向 Let\'s Encrypt 申请（DNS-01 验证 + 传播检查），期间不要重复点续签。' },
-  { label: '有效', desc: '证书在有效期内，且 SAN 覆盖当前配置的域名。' },
-  { label: '即将过期', desc: '剩余天数 ≤ 系统设置里的「提前续签天数」，后台会自动续签。' },
-  { label: '已过期', desc: '证书已过期；自动签发的域名会立即触发重签，失败会显示错误。' },
-  { label: '错误', desc: '最近一次签发失败；旧证书仍然保留，鼠标悬浮可看最后错误，详情见日志列表。' },
-]
+const certStatusRows = computed(() => [
+  { label: t('未签发'), desc: t('还没有证书：域名未启用、未配置签发凭证，或签发还没开始。') },
+  { label: t('签发中'), desc: t('正在向 Let\'s Encrypt 申请（DNS-01 验证 + 传播检查），期间不要重复点续签。') },
+  { label: t('有效'), desc: t('证书在有效期内，且 SAN 覆盖当前配置的域名。') },
+  { label: t('即将过期'), desc: t('剩余天数 ≤ 系统设置里的「提前续签天数」，后台会自动续签。') },
+  { label: t('已过期'), desc: t('证书已过期；自动签发的域名会立即触发重签，失败会显示错误。') },
+  { label: t('错误'), desc: t('最近一次签发失败；旧证书仍然保留，鼠标悬浮可看最后错误，详情见日志列表。') },
+])
 
 // 顺序与 .env.example 一致：只保留启动前必须确定的项；其余配置全部在「系统设置」里改
-const envRows: EnvRow[] = [
-  { name: 'ADMIN_USER', def: 'admin', desc: '管理员用户名' },
-  { name: 'ADMIN_PASSWORD', def: '—', desc: '管理员密码，支持编码前缀（风格同 Spring Security）：{argon2}$argon2id$...（argon2 哈希，推荐，用 frpcert hash-password 生成）、{noop}明文，或直接写明文（启动时现场哈希）' },
-  { name: 'SESSION_SECRET', def: '—', desc: '≥32 字节随机串（如 openssl rand -hex 32），用于签名会话 Cookie' },
-  { name: 'LISTEN_ADDR', def: '0.0.0.0:8100', desc: '管理页 / API 监听地址' },
-  { name: 'DATA_DIR', def: '/data', desc: 'SQLite、证书、frpc.toml、托管 frpc 版本的根目录' },
-  { name: 'BASE_PATH', def: '/frpcert', desc: '访问路径前缀，默认挂在 /frpcert 下；设成 / 可挂到根路径' },
-  { name: 'TZ', def: 'Asia/Shanghai', desc: '容器内时区（主要影响 frpc 日志时间）' },
-]
+const envRows = computed<EnvRow[]>(() => [
+  { name: 'ADMIN_USER', def: 'admin', desc: t('管理员用户名') },
+  { name: 'ADMIN_PASSWORD', def: '—', desc: t('管理员密码，支持编码前缀（风格同 Spring Security）：{argon2}$argon2id$...（argon2 哈希，推荐，用 frpcert hash-password 生成）、{noop}明文，或直接写明文（启动时现场哈希）') },
+  { name: 'SESSION_SECRET', def: '—', desc: t('≥32 字节随机串（如 openssl rand -hex 32），用于签名会话 Cookie') },
+  { name: 'LISTEN_ADDR', def: '0.0.0.0:8100', desc: t('管理页 / API 监听地址') },
+  { name: 'DATA_DIR', def: '/data', desc: t('SQLite、证书、frpc.toml、托管 frpc 版本的根目录') },
+  { name: 'BASE_PATH', def: '/frpcert', desc: t('访问路径前缀，默认挂在 /frpcert 下；设成 / 可挂到根路径') },
+  { name: 'TZ', def: 'Asia/Shanghai', desc: t('容器内时区（主要影响 frpc 日志时间）') },
+])
 
-const faqs: FaqItem[] = [
+const faqs = computed<FaqItem[]>(() => [
   {
     key: 'ali',
-    q: '点「续签」提示未配置 DNS API 凭证',
+    q: t('点「续签」提示未配置 DNS API 凭证'),
     a: [
-      '自动签发需要所选 DNS 服务商的凭证：阿里云 RAM AK/SK（DNS 权限：DescribeDomainRecords、AddDomainRecord、DeleteDomainRecord）或腾讯云 API 密钥（DNSPod 权限）。',
-      '到「系统设置 → 云平台 API 凭证」填写并保存即可，立即生效、无需重启。凭证只存在系统设置里，没有环境变量兜底。域名里选择的「DNS 服务商」要和已配置的凭证对应。',
-      '没有凭证也不影响使用「自定义上传」证书。',
+      t('自动签发需要所选 DNS 服务商的凭证：阿里云 RAM AK/SK（DNS 权限：DescribeDomainRecords、AddDomainRecord、DeleteDomainRecord）或腾讯云 API 密钥（DNSPod 权限）。'),
+      t('到「系统设置 → 云平台 API 凭证」填写并保存即可，立即生效、无需重启。凭证只存在系统设置里，没有环境变量兜底。域名里选择的「DNS 服务商」要和已配置的凭证对应。'),
+      t('没有凭证也不影响使用「自定义上传」证书。'),
     ],
   },
   {
     key: 'issue-fail',
-    q: '签发失败，域名状态显示「错误」',
+    q: t('签发失败，域名状态显示「错误」'),
     a: [
-      '先看域名「详情」里的最后错误，以及「日志列表」里的 error 行；旧证书会被保留，不影响当前服务。',
-      '常见原因：域名没有接入所选 DNS 服务商（阿里云云解析 / 腾讯云 DNSPod）、API 权限不足、_acme-challenge 的 TXT 记录被占用、Let\'s Encrypt 频率限制。',
+      t('先看域名「详情」里的最后错误，以及「日志列表」里的 error 行；旧证书会被保留，不影响当前服务。'),
+      t('常见原因：域名没有接入所选 DNS 服务商（阿里云云解析 / 腾讯云 DNSPod）、API 权限不足、_acme-challenge 的 TXT 记录被占用、Let\'s Encrypt 频率限制。'),
     ],
   },
   {
     key: 'not-issued',
-    q: '证书状态一直是「未签发」',
+    q: t('证书状态一直是「未签发」'),
     a: [
-      '确认域名已打开「启用」开关，并且已配置签发凭证；域名列表每 15 秒自动刷新一次。',
-      '如果签发还在进行，状态会显示「签发中」；也可以到「日志列表」看是否有「证书签发成功 / 失败」记录。',
+      t('确认域名已打开「启用」开关，并且已配置签发凭证；域名列表每 15 秒自动刷新一次。'),
+      t('如果签发还在进行，状态会显示「签发中」；也可以到「日志列表」看是否有「证书签发成功 / 失败」记录。'),
     ],
   },
   {
     key: 'upload-error',
-    q: '上传自定义证书报错',
+    q: t('上传自定义证书报错'),
     a: [
-      '错误信息会说明具体原因：不是 PEM / base64 非法、证书已过期、证书 SAN 未覆盖某个域名、证书与私钥不匹配。',
-      '证书链的第一张必须是叶子证书；SAN 需要覆盖主域名与所有附加域名（支持 *.example.com）。',
-      '私钥支持 PKCS#8、PKCS#1（RSA PRIVATE KEY）、SEC1（EC PRIVATE KEY）；SEC1 缺公钥字段时可用 openssl pkcs8 -topk8 -nocrypt 转成 PKCS#8。',
-      '校验失败不会改动已有证书。',
+      t('错误信息会说明具体原因：不是 PEM / base64 非法、证书已过期、证书 SAN 未覆盖某个域名、证书与私钥不匹配。'),
+      t('证书链的第一张必须是叶子证书；SAN 需要覆盖主域名与所有附加域名（支持 *.example.com）。'),
+      t('私钥支持 PKCS#8、PKCS#1（RSA PRIVATE KEY）、SEC1（EC PRIVATE KEY）；SEC1 缺公钥字段时可用 openssl pkcs8 -topk8 -nocrypt 转成 PKCS#8。'),
+      t('校验失败不会改动已有证书。'),
     ],
   },
   {
     key: 'upload-renew',
-    q: '自定义上传的域名没有「续签」按钮',
+    q: t('自定义上传的域名没有「续签」按钮'),
     a: [
-      '这是预期行为：自定义上传的证书不参与自动签发与续签，到期前请在列表行内点「上传」重新上传。',
-      '想改回自动签发：点「编辑」，勾选「保存时改为自动签发」后保存。',
+      t('这是预期行为：自定义上传的证书不参与自动签发与续签，到期前请在列表行内点「上传」重新上传。'),
+      t('想改回自动签发：点「编辑」，勾选「保存时改为自动签发」后保存。'),
     ],
   },
   {
     key: 'base-path',
-    q: '怎么把管理页放到子路径（比如 https://panel.example.com/frpcert/）',
+    q: t('怎么把管理页放到子路径（比如 https://panel.example.com/frpcert/）'),
     a: [
-      '面板默认就挂在 /frpcert（BASE_PATH 默认值）；想放到别的子路径就在 .env 里改 BASE_PATH 并重启，想挂到根路径设 BASE_PATH=/。nginx 的 location /frpcert/ 里用 proxy_pass http://127.0.0.1:8100;（结尾不要加斜杠）。',
-      '不要用「剥掉前缀」的写法（proxy_pass 结尾带 /）：前端资源是相对路径，剥掉前缀后页面会去找站点根目录下的 /assets。',
-      '完整示例见本页「部署、备份与迁移 → 子路径部署」。',
+      t('面板默认就挂在 /frpcert（BASE_PATH 默认值）；想放到别的子路径就在 .env 里改 BASE_PATH 并重启，想挂到根路径设 BASE_PATH=/。nginx 的 location /frpcert/ 里用 proxy_pass http://127.0.0.1:8100;（结尾不要加斜杠）。'),
+      t('不要用「剥掉前缀」的写法（proxy_pass 结尾带 /）：前端资源是相对路径，剥掉前缀后页面会去找站点根目录下的 /assets。'),
+      t('完整示例见本页「部署、备份与迁移 → 子路径部署」。'),
     ],
   },
   {
     key: 'frpc-missing',
-    q: '「frpc 进程」显示未安装 / 未选择版本',
+    q: t('「frpc 进程」显示未安装 / 未选择版本'),
     a: [
-      '首次使用不会自动下载任何版本：请在「穿透服务」右上角的版本下拉里挑选合适的版本，点「安装并使用」，系统会下载并做 SHA-256 校验与 frpc -v 核对后安装到托管目录 <DATA_DIR>/frpc/versions/<版本>/frpc。',
-      '之后切换到未安装的版本会自动下载安装；切换到已安装的版本会立即应用并重启。',
+      t('首次使用不会自动下载任何版本：请在「穿透服务」右上角的版本下拉里挑选合适的版本，点「安装并使用」，系统会下载并做 SHA-256 校验与 frpc -v 核对后安装到托管目录 <DATA_DIR>/frpc/versions/<版本>/frpc。'),
+      t('之后切换到未安装的版本会自动下载安装；切换到已安装的版本会立即应用并重启。'),
     ],
   },
   {
     key: 'download-slow',
-    q: '下载 frpc 很慢或失败（超时、tunnel error）',
+    q: t('下载 frpc 很慢或失败（超时、tunnel error）'),
     a: [
-      '在版本下拉页脚打开「配置下载源」，添加 gh-proxy 加速等镜像源并上移为首选，或恢复默认 GitHub 官方源。',
-      '如果部署环境有代理，确认 HTTP_PROXY / HTTPS_PROXY / NO_PROXY 正确（出站请求会遵循它们）。',
-      '「最近应用」和日志里会写明是哪个源、校验文件还是压缩包失败。',
+      t('在版本下拉页脚打开「配置下载源」，添加 gh-proxy 加速等镜像源并上移为首选，或恢复默认 GitHub 官方源。'),
+      t('如果部署环境有代理，确认 HTTP_PROXY / HTTPS_PROXY / NO_PROXY 正确（出站请求会遵循它们）。'),
+      t('「最近应用」和日志里会写明是哪个源、校验文件还是压缩包失败。'),
     ],
   },
   {
     key: 'source-not-github',
-    q: '下载源显示的不是 GitHub（例如本地地址）',
+    q: t('下载源显示的不是 GitHub（例如本地地址）'),
     a: [
-      '检查是否之前在下拉页脚「配置下载源」里保存过自定义源。',
-      '打开弹窗点「恢复默认」即可回到内置的 GitHub 官方源。',
+      t('检查是否之前在下拉页脚「配置下载源」里保存过自定义源。'),
+      t('打开弹窗点「恢复默认」即可回到内置的 GitHub 官方源。'),
     ],
   },
   {
     key: 'frpc-not-updated',
-    q: '改了域名或设置后 frpc 没有更新',
+    q: t('改了域名或设置后 frpc 没有更新'),
     a: [
-      '看「穿透服务」的「最近应用」消息：frpc verify 失败时不会替换现有配置；没有证书的启用域名会被跳过并在消息里列出。',
-      '也可以点「应用并重启」手动触发一次：生成 frpc.toml → verify → 备份 .bak → 原子替换 → 重启。',
+      t('看「穿透服务」的「最近应用」消息：frpc verify 失败时不会替换现有配置；没有证书的启用域名会被跳过并在消息里列出。'),
+      t('也可以点「应用并重启」手动触发一次：生成 frpc.toml → verify → 备份 .bak → 原子替换 → 重启。'),
     ],
   },
   {
     key: 'proxy-conflict',
-    q: '自定义代理保存后没出现在 frpc.toml，或提示冲突',
+    q: t('自定义代理保存后没出现在 frpc.toml，或提示冲突'),
     a: [
-      '确认该代理已启用（停用的不会渲染进配置）。',
-      '名称不能是 web-<数字>（保留给域名管理）；tcpmux 需要 multiplexer = "httpconnect"；https2http 插件需要 crtPath 与 keyPath。',
-      '域名不能与「域名管理」重复，启用中的自定义代理之间域名 / 端口不能重复，冲突会返回 400/409 并说明被谁占用。',
+      t('确认该代理已启用（停用的不会渲染进配置）。'),
+      t('名称不能是 web-<数字>（保留给域名管理）；tcpmux 需要 multiplexer = "httpconnect"；https2http 插件需要 crtPath 与 keyPath。'),
+      t('域名不能与「域名管理」重复，启用中的自定义代理之间域名 / 端口不能重复，冲突会返回 400/409 并说明被谁占用。'),
     ],
   },
   {
     key: 'login-429',
-    q: '登录返回 429',
+    q: t('登录返回 429'),
     a: [
-      '5 分钟内失败 5 次会锁定，按提示的 Retry-After 秒数等待即可；重启服务会清空进程内计数。',
+      t('5 分钟内失败 5 次会锁定，按提示的 Retry-After 秒数等待即可；重启服务会清空进程内计数。'),
     ],
   },
   {
     key: 'untrusted',
-    q: '浏览器提示证书不受信任',
+    q: t('浏览器提示证书不受信任'),
     a: [
-      '多半是还在 staging 环境签的证书。到「系统设置」关闭「使用 staging 测试环境」，再到「域名管理」对域名点「续签」强制重签。',
+      t('多半是还在 staging 环境签的证书。到「系统设置」关闭「使用 staging 测试环境」，再到「域名管理」对域名点「续签」强制重签。'),
     ],
   },
   {
     key: 'cloud-sync',
-    q: '证书续签后会自动同步到阿里云 CDN / SLB 或腾讯云 CDN / CLB 吗？',
+    q: t('证书续签后会自动同步到阿里云 CDN / SLB 或腾讯云 CDN / CLB 吗？'),
     a: [
-      '会——只要在「域名管理」对应域名行内点「同步」添加并启用了同步目标。证书签发、续签或上传成功后会自动把最新证书（证书链 + 私钥）上传并绑定到这些目标；也可以点「立即同步」手动触发。',
-      '同步目标支持：阿里云 CDN（SetCdnDomainSSLCertificate）、阿里云 SLB（UploadServerCertificate + SetListenerAttribute）、腾讯云 CDN（UpdateCertificate）、腾讯云 CLB（UploadCertificate + ModifyListener）。',
-      '在「系统设置 → 云平台 API 凭证」里填写对应云平台的密钥并保存（立即生效，凭证只存系统设置）；私钥不会出现在日志、事件或接口返回里。',
-      '不推送到云厂商的「证书中心 / 证书管理」托管列表，也不支持其他云平台；同步失败会在目标状态和事件日志里显示原因，不影响本地证书与 frpc。',
+      t('会——只要在「域名管理」对应域名行内点「同步」添加并启用了同步目标。证书签发、续签或上传成功后会自动把最新证书（证书链 + 私钥）上传并绑定到这些目标；也可以点「立即同步」手动触发。'),
+      t('同步目标支持：阿里云 CDN（SetCdnDomainSSLCertificate）、阿里云 SLB（UploadServerCertificate + SetListenerAttribute）、腾讯云 CDN（UpdateCertificate）、腾讯云 CLB（UploadCertificate + ModifyListener）。'),
+      t('在「系统设置 → 云平台 API 凭证」里填写对应云平台的密钥并保存（立即生效，凭证只存系统设置）；私钥不会出现在日志、事件或接口返回里。'),
+      t('不推送到云厂商的「证书中心 / 证书管理」托管列表，也不支持其他云平台；同步失败会在目标状态和事件日志里显示原因，不影响本地证书与 frpc。'),
     ],
   },
   {
     key: 'logs',
-    q: '需要看更详细的日志',
+    q: t('需要看更详细的日志'),
     a: [
-      '容器部署：docker logs -f frpcert。frpc 的输出会以 target=frpc 转发，其中的 token 会被替换为 <redacted>。',
+      t('容器部署：docker logs -f frpcert。frpc 的输出会以 target=frpc 转发，其中的 token 会被替换为 <redacted>。'),
     ],
   },
-]
+])
 
 // ── 配置在哪改（速查）──────────────────────────────────────────────
 
-const whereRows = [
-  { label: 'frps 连接、token、传输与日志', where: '穿透服务', to: '/frpc' },
-  { label: 'frpc 版本、下载源、自定义代理', where: '穿透服务', to: '/frpc' },
-  { label: 'nginx 版本、下载源', where: '反代服务', to: '/nginx' },
-  { label: '域名、后端地址、DNS 服务商、证书上传', where: '域名管理', to: '/domains' },
-  { label: '证书同步目标（阿里云 / 腾讯云 CDN、SLB、CLB）', where: '域名管理 → 行内「同步」', to: '/domains' },
-  { label: '云平台 API 凭证、ACME、续签、检查间隔、通知与日志保留', where: '系统设置', to: '/settings' },
-  { label: '监听地址、访问路径、数据目录、管理员账号', where: '.env（改完重启）', to: '' },
-]
+const whereRows = computed(() => [
+  { label: t('frps 连接、token、传输与日志'), where: t('穿透服务'), to: '/frpc' },
+  { label: t('frpc 版本、下载源、自定义代理'), where: t('穿透服务'), to: '/frpc' },
+  { label: t('nginx 版本、下载源'), where: t('反代服务'), to: '/nginx' },
+  { label: t('域名、后端地址、DNS 服务商、证书上传'), where: t('域名管理'), to: '/domains' },
+  { label: t('证书同步目标（阿里云 / 腾讯云 CDN、SLB、CLB）'), where: t('域名管理 → 行内「同步」'), to: '/domains' },
+  { label: t('云平台 API 凭证、ACME、续签、检查间隔、通知与日志保留'), where: t('系统设置'), to: '/settings' },
+  { label: t('监听地址、访问路径、数据目录、管理员账号'), where: t('.env（改完重启）'), to: '' },
+])
 
 // ── 配置引导（实时状态）────────────────────────────────────────────
 
@@ -306,7 +308,7 @@ const guideSettings = ref<SettingsView | null>(null)
 const guideOverview = ref<OverviewLite | null>(null)
 
 function dnsProviderName(id: string): string {
-  return id === 'tencent' ? '腾讯云 DNSPod' : '阿里云云解析'
+  return id === 'tencent' ? t('腾讯云 DNSPod') : t('阿里云云解析')
 }
 
 const guideSteps = computed<GuideStep[]>(() => {
@@ -325,54 +327,62 @@ const guideSteps = computed<GuideStep[]>(() => {
   return [
     {
       key: 'env',
-      title: '部署环境与管理员',
-      desc: '管理员账号密码、会话密钥、监听地址、数据目录与访问路径在 .env 里设置，改完需要重启；其余配置都在「系统设置」里改。',
+      title: t('部署环境与管理员'),
+      desc: t('管理员账号密码、会话密钥、监听地址、数据目录与访问路径在 .env 里设置，改完需要重启；其余配置都在「系统设置」里改。'),
       state: 'done',
-      stateText: '已就绪',
+      stateText: t('已就绪'),
     },
     {
       key: 'frps',
-      title: '连接 frps 服务器',
+      title: t('连接 frps 服务器'),
       desc: frpsDone
-        ? `已配置 ${data?.frps.server_addr}:${data?.frps.server_port}，认证 token 已设置。`
+        ? t('已配置 {0}，认证 token 已设置。', [
+            `${data?.frps.server_addr}:${data?.frps.server_port}`,
+          ])
         : frpsPartial
-          ? `已填服务器地址 ${data?.frps.server_addr}，但还没设置认证 token。`
-          : '在「穿透服务」填写 frps 地址、控制端口与认证 token。',
+          ? t('已填服务器地址 {0}，但还没设置认证 token。', [
+              String(data?.frps.server_addr ?? ''),
+            ])
+          : t('在「穿透服务」填写 frps 地址、控制端口与认证 token。'),
       state: frpsDone ? 'done' : frpsPartial ? 'warn' : 'todo',
-      stateText: frpsDone ? '已完成' : frpsPartial ? '缺少 token' : '待配置',
-      action: { label: '去穿透服务', to: '/frpc' },
+      stateText: frpsDone ? t('已完成') : frpsPartial ? t('缺少 token') : t('待配置'),
+      action: { label: t('去穿透服务'), to: '/frpc' },
     },
     {
       key: 'frpc',
-      title: 'frpc 版本与进程',
+      title: t('frpc 版本与进程'),
       desc: frpcRunning
-        ? `frpc ${frpc?.version ?? '版本未知'} 正在运行。`
+        ? t('frpc {0} 正在运行。', [frpc?.version ?? t('版本未知')])
         : frpc?.installed
-          ? `frpc ${frpc.selected_version} 已安装但未运行，点「应用并重启」启动。`
+          ? t('frpc {0} 已安装但未运行，点「应用并重启」启动。', [frpc.selected_version])
           : frpc?.selected_version
-            ? `frpc ${frpc.selected_version} 尚未安装，应用或重启时会自动下载安装。`
-            : '尚未选择 frpc 版本：到「穿透服务」页从版本下拉里挑选并下载合适的版本。',
+            ? t('frpc {0} 尚未安装，应用或重启时会自动下载安装。', [frpc.selected_version])
+            : t('尚未选择 frpc 版本：到「穿透服务」页从版本下拉里挑选并下载合适的版本。'),
       state: frpcRunning ? 'done' : 'todo',
       stateText: frpcRunning
-        ? '运行中'
+        ? t('运行中')
         : frpc?.installed
-          ? '未运行'
+          ? t('未运行')
           : frpc?.selected_version
-            ? '未安装'
-            : '未选择版本',
-      action: { label: '去穿透服务', to: '/frpc' },
+            ? t('未安装')
+            : t('未选择版本'),
+      action: { label: t('去穿透服务'), to: '/frpc' },
     },
     {
       key: 'domains',
-      title: '添加域名',
+      title: t('添加域名'),
       desc:
         domainTotal > 0
-          ? `共 ${domainTotal} 个域名，已启用 ${domains?.enabled ?? 0} 个${
+          ? t('共 {0} 个域名，已启用 {1} 个{2}。', [
+              domainTotal,
+              domains?.enabled ?? 0,
               (domains?.error ?? 0) + (domains?.expired ?? 0) > 0
-                ? `，其中 ${(domains?.error ?? 0) + (domains?.expired ?? 0)} 个证书异常`
-                : ''
-            }。`
-          : '在「域名管理」添加要反代的域名与后端地址；也可以先添加自定义代理。',
+                ? t('，其中 {0} 个证书异常', [
+                    (domains?.error ?? 0) + (domains?.expired ?? 0),
+                  ])
+                : '',
+            ])
+          : t('在「域名管理」添加要反代的域名与后端地址；也可以先添加自定义代理。'),
       state:
         domainTotal === 0
           ? 'todo'
@@ -381,31 +391,33 @@ const guideSteps = computed<GuideStep[]>(() => {
             : 'done',
       stateText:
         domainTotal === 0
-          ? '待添加'
+          ? t('待添加')
           : (domains?.error ?? 0) + (domains?.expired ?? 0) > 0
-            ? '有异常'
-            : '已完成',
-      action: { label: '去域名管理', to: '/domains' },
+            ? t('有异常')
+            : t('已完成'),
+      action: { label: t('去域名管理'), to: '/domains' },
     },
     {
       key: 'dns-provider',
-      title: '证书签发凭证（云平台 API）',
+      title: t('证书签发凭证（云平台 API）'),
       desc: providerReady
-        ? `已配置 ${dnsProviders.join('、') || '签发凭证'}，自动签发与续签可用（域名里需选择对应的 DNS 服务商）。`
-        : '在「系统设置 → 云平台 API 凭证」填写阿里云 AK/SK（阿里云云解析）和/或腾讯云 SecretId/SecretKey（腾讯云 DNSPod）并保存，立即生效；未配置时自动签发不可用，自定义上传证书不受影响。',
+        ? t('已配置 {0}，自动签发与续签可用（域名里需选择对应的 DNS 服务商）。', [
+            dnsProviders.join('、') || t('签发凭证'),
+          ])
+        : t('在「系统设置 → 云平台 API 凭证」填写阿里云 AK/SK（阿里云云解析）和/或腾讯云 SecretId/SecretKey（腾讯云 DNSPod）并保存，立即生效；未配置时自动签发不可用，自定义上传证书不受影响。'),
       state: providerReady ? 'done' : 'todo',
-      stateText: providerReady ? '已配置' : '未配置',
-      action: { label: '去系统设置', to: '/settings' },
+      stateText: providerReady ? t('已配置') : t('未配置'),
+      action: { label: t('去系统设置'), to: '/settings' },
     },
     {
       key: 'acme',
-      title: '签发环境与续签策略',
+      title: t('签发环境与续签策略'),
       desc: data?.acme.staging
-        ? '当前是 staging 测试环境（证书不受浏览器信任）；确认链路可用后在「系统设置」关闭。'
-        : `正式环境签发；证书剩余天数 ≤ ${renewDays} 天时自动续签。`,
+        ? t('当前是 staging 测试环境（证书不受浏览器信任）；确认链路可用后在「系统设置」关闭。')
+        : t('正式环境签发；证书剩余天数 ≤ {0} 天时自动续签。', [renewDays]),
       state: data?.acme.staging ? 'warn' : 'done',
-      stateText: data?.acme.staging ? 'staging 中' : '已配置',
-      action: { label: '去系统设置', to: '/settings' },
+      stateText: data?.acme.staging ? t('staging 中') : t('已配置'),
+      action: { label: t('去系统设置'), to: '/settings' },
     },
   ]
 })
@@ -429,7 +441,7 @@ async function loadGuide() {
     guideOverview.value = overviewRes?.data ?? null
     guideError.value = ''
   } catch {
-    guideError.value = '引导状态加载失败，可刷新页面重试。'
+    guideError.value = t('引导状态加载失败，可刷新页面重试。')
   } finally {
     guideLoading.value = false
   }
@@ -440,8 +452,8 @@ const expanded = reactive<Record<string, boolean>>({ 'ali': true, 'issue-fail': 
 
 const filteredFaqs = computed(() => {
   const keyword = query.value.trim().toLowerCase()
-  if (!keyword) return faqs
-  return faqs.filter((item) => {
+  if (!keyword) return faqs.value
+  return faqs.value.filter((item) => {
     const text = `${item.q} ${item.a.join(' ')}`.toLowerCase()
     return text.includes(keyword)
   })
@@ -480,7 +492,7 @@ onMounted(() => {
     },
     { rootMargin: '-8% 0px -70% 0px', threshold: 0 },
   )
-  for (const item of toc) {
+  for (const item of toc.value) {
     const el = document.getElementById(item.id)
     if (el) observer.observe(el)
   }
@@ -708,7 +720,7 @@ onUnmounted(() => {
                     <n-el tag="tr">
                       <n-el tag="td">{{ $t('Webhook 通知地址') }}</n-el>
                       <n-el tag="td">
-                        {{ $t('填写群机器人地址即可在关键事件发生时收到推送：') }}<n-text strong>{{ $t('所有错误事件') }}</n-text>{{ $t('（证书签发 / 续签失败、云平台同步失败、frpc 应用或重启失败等）、') }}<n-text strong>{{ $t('证书签发成功') }}</n-text>、<n-text strong>{{ $t('证书到期提醒') }}</n-text>{{ $t('（到期前 7 天内每天一条，含已过期；自定义上传证书也会提醒）。') }}
+                        {{ $t('填写群机器人地址即可在关键事件发生时收到推送：') }}<n-text strong>{{ $t('所有错误事件') }}</n-text>{{ $t('（证书签发 / 续签失败、云平台同步失败、frpc 应用或重启失败等）、') }}<n-text strong>{{ $t('证书签发成功') }}</n-text>{{ $t('、') }}<n-text strong>{{ $t('证书到期提醒') }}</n-text>{{ $t('（到期前 7 天内每天一条，含已过期；自定义上传证书也会提醒）。') }}
                         <n-el tag="br" />
                         {{ $t('支持企业微信、钉钉、飞书群机器人（按地址自动识别消息格式，钉钉机器人若启用关键词校验请把') }} <n-text code>FrpCert</n-text> {{ $t('设为关键词）与通用 JSON Webhook（POST') }} <n-text code>{"source":"frpcert","level":"error","title":"...","message":"...","text":"...","timestamp":"..."}</n-text>{{ $t('）。地址只写不读，保存后页面不回显；可用「发送测试通知」验证配置。通知发送失败只记一条 warn 日志，不会重复轰炸。') }}
                       </n-el>
@@ -808,9 +820,9 @@ onUnmounted(() => {
             <n-el class="sub-title">{{ $t('上传时的校验') }}</n-el>
             <n-el tag="ul" class="list">
               <n-el tag="li">{{ $t('证书链与私钥必须是合法 PEM；证书链第一张必须是叶子证书（可含中间证书）。') }}</n-el>
-              <n-el tag="li">{{ $t('证书不能在有效期内过期，且 SAN 必须覆盖主域名与全部附加域名（支持') }} <n-text code>*.example.com</n-text>）。</n-el>
-              <n-el tag="li">{{ $t('证书与私钥必须是一对：支持 PKCS#8、PKCS#1（') }}<n-text code>RSA PRIVATE KEY</n-text>）、SEC1（<n-text code>EC PRIVATE KEY</n-text>）。</n-el>
-              <n-el tag="li">{{ $t('通过后原子写入') }} <n-text code>&lt;DATA_DIR&gt;/certs/&lt;域名&gt;/</n-text>{{ $t('（私钥 0600）并自动重新应用 frpc；校验失败不会改动现有证书。') }}</n-el>
+              <n-el tag="li">{{ $t('证书不能在有效期内过期，且 SAN 必须覆盖主域名与全部附加域名（支持') }} <n-text code>*.example.com</n-text>{{ $t('）。') }}</n-el>
+              <n-el tag="li">{{ $t('证书与私钥必须是一对：支持 PKCS#8、PKCS#1（') }}<n-text code>RSA PRIVATE KEY</n-text>{{ $t('）、') }}SEC1{{ $t('（') }}<n-text code>EC PRIVATE KEY</n-text>{{ $t('）。') }}</n-el>
+              <n-el tag="li">{{ $t('通过后原子写入') }} <n-text code>&lt;DATA_DIR&gt;/certs/&lt;{{ $t('域名') }}&gt;/</n-text>{{ $t('（私钥 0600）并自动重新应用 frpc；校验失败不会改动现有证书。') }}</n-el>
             </n-el>
 
             <n-el class="sub-title">{{ $t('证书状态含义') }}</n-el>
@@ -855,7 +867,7 @@ onUnmounted(() => {
             <n-el class="sub-title">{{ $t('版本管理') }}</n-el>
             <n-el tag="ul" class="list">
               <n-el tag="li">{{ $t('所有 frpc 都从托管目录') }} <n-text code>&lt;DATA_DIR&gt;/frpc/versions/&lt;x.y.z&gt;/frpc</n-text> {{ $t('运行。') }}</n-el>
-              <n-el tag="li">{{ $t('在「frpc 进程」卡片的版本下拉里可以安装、切换、卸载版本，也可以手动输入任意') }} <n-text code>x.y.z</n-text>。</n-el>
+              <n-el tag="li">{{ $t('在「frpc 进程」卡片的版本下拉里可以安装、切换、卸载版本，也可以手动输入任意') }} <n-text code>x.y.z</n-text>{{ $t('。') }}</n-el>
               <n-el tag="li">{{ $t('选中未安装的版本后，点「应用并重启」会自动下载 → SHA-256 校验 → 解压 →') }} <n-text code>frpc -v</n-text> {{ $t('核对版本 → 原子安装 → 启动。') }}</n-el>
               <n-el tag="li">{{ $t('版本下拉页脚的「配置下载源」可以维护多条有序源（按顺序回退），内置 GitHub 官方与 gh-proxy 加速预设，可一键恢复默认。') }}</n-el>
               <n-el tag="li">{{ $t('只需要配「下载源」（例如') }} <n-text code>https://github.com/fatedier/frp/releases</n-text>{{ $t('），版本列表和下载地址都由它自动推导。') }}</n-el>
@@ -890,16 +902,16 @@ onUnmounted(() => {
             <n-el tag="ul" class="list">
               <n-el tag="li">{{ $t('内置 nginx 在「反代服务」页右上角用开关启用 / 停用，默认关闭；停用后进程立即停止，所有域名恢复为 frpc 直连「域名管理」里的后端地址。') }}</n-el>
               <n-el tag="li">{{ $t('启用后，只要某个域名在「反代服务」里有') }}<n-text strong>{{ $t('启用中的 HTTP 站点') }}</n-text>{{ $t('，frpc 对该域名的') }} <n-text code>https2http</n-text> {{ $t('后端就改为') }} <n-text code>{{ $t('127.0.0.1:HTTP端口') }}</n-text>{{ $t('（默认 18080，只绑定回环，可在页面修改），并固定') }} <n-text code>hostHeaderRewrite</n-text> {{ $t('为该域名，保证 nginx 的') }} <n-text code>server_name</n-text> {{ $t('命中；TLS 证书仍由 frpc 加载与终止，nginx 不接触证书和私钥。') }}</n-el>
-              <n-el tag="li">{{ $t('HTTP 站点的域名必须来自「域名管理」（这样才有证书与 frpc 入口）。每个站点配置若干') }}<n-text strong>{{ $t('路径路由') }}</n-text>{{ $t('：路径') }} <n-text code>/</n-text> {{ $t('转发该域名下所有请求（兜底）；非根路径') }} <n-text code>/music</n-text> {{ $t('会生成') }} <n-text code>= /music</n-text> {{ $t('与') }} <n-text code>/music/</n-text> {{ $t('两块匹配，按 nginx 最长前缀规则优先于') }} <n-text code>/</n-text>。</n-el>
-              <n-el tag="li">{{ $t('每条路径路由的后端形如') }} <n-text code>http://192.168.1.20:4533</n-text>{{ $t('（不带路径 / 查询）。可选「去掉路径前缀」把') }} <n-text code>/music/a</n-text> {{ $t('变成后端收到的') }} <n-text code>/a</n-text>{{ $t('；可选 WebSocket 升级头（默认开启）；可覆写 Host 头（留空原样传递') }} <n-text code>$host</n-text>）。</n-el>
+              <n-el tag="li">{{ $t('HTTP 站点的域名必须来自「域名管理」（这样才有证书与 frpc 入口）。每个站点配置若干') }}<n-text strong>{{ $t('路径路由') }}</n-text>{{ $t('：路径') }} <n-text code>/</n-text> {{ $t('转发该域名下所有请求（兜底）；非根路径') }} <n-text code>/music</n-text> {{ $t('会生成') }} <n-text code>= /music</n-text> {{ $t('与') }} <n-text code>/music/</n-text> {{ $t('两块匹配，按 nginx 最长前缀规则优先于') }} <n-text code>/</n-text>{{ $t('。') }}</n-el>
+              <n-el tag="li">{{ $t('每条路径路由的后端形如') }} <n-text code>http://192.168.1.20:4533</n-text>{{ $t('（不带路径 / 查询）。可选「去掉路径前缀」把') }} <n-text code>/music/a</n-text> {{ $t('变成后端收到的') }} <n-text code>/a</n-text>{{ $t('；可选 WebSocket 升级头（默认开启）；可覆写 Host 头（留空原样传递') }} <n-text code>$host</n-text>{{ $t('）。') }}</n-el>
               <n-el tag="li">{{ $t('TCP 端口代理由 nginx 的') }} <n-text code>stream</n-text> {{ $t('模块完成，把「监听地址:端口」的 TCP 流量原样转发到「后端 host:port」（例如') }} <n-text code>0.0.0.0:8443 → 192.168.1.5:3389</n-text>{{ $t('）。监听') }} <n-text code>127.0.0.1</n-text> {{ $t('只允许本机访问（适合配合 frpc 自定义 tcp 代理将内网端口映射到公网），监听') }} <n-text code>0.0.0.0</n-text> {{ $t('会暴露在所有网卡（注意防火墙与云安全组）。') }}</n-el>
               <n-el tag="li">{{ $t('端口冲突校验：TCP 监听端口不能与面板监听端口、frpc 内置管理端口、nginx HTTP 端口冲突；同一端口在') }} <n-text code>0.0.0.0</n-text> {{ $t('与') }} <n-text code>127.0.0.1</n-text> {{ $t('之间视为冲突；已停用的代理不占用端口。') }}</n-el>
-              <n-el tag="li">{{ $t('nginx 版本：默认使用系统自带 nginx；「反代服务」页右上角版本下拉可从') }} <n-text code>nginx.org</n-text> {{ $t('官方 Ubuntu 包目录（默认稳定版，可切换主线版或添加多条按顺序回退的下载源）下载其它版本，解包并核对') }} <n-text code>nginx -v</n-text> {{ $t('后安装到托管目录') }} <n-text code>&lt;DATA_DIR&gt;/nginx/versions/&lt;版本&gt;/nginx</n-text>{{ $t('，选中后即切换使用。下载源在版本下拉页脚「配置下载源」里修改。官方包内建 stream 模块（') }}<n-text code>--with-stream</n-text>{{ $t('），不需要') }} <n-text code>load_module</n-text>{{ $t('；系统 apt 版仍按动态模块加载。') }}<n-text strong>{{ $t('切换版本会重启 nginx') }}</n-text>{{ $t('，若当前正通过内置 nginx 访问面板，连接会短暂中断后自动恢复。') }}</n-el>
+              <n-el tag="li">{{ $t('nginx 版本：默认使用系统自带 nginx；「反代服务」页右上角版本下拉可从') }} <n-text code>nginx.org</n-text> {{ $t('官方 Ubuntu 包目录（默认稳定版，可切换主线版或添加多条按顺序回退的下载源）下载其它版本，解包并核对') }} <n-text code>nginx -v</n-text> {{ $t('后安装到托管目录') }} <n-text code>&lt;DATA_DIR&gt;/nginx/versions/&lt;{{ $t('版本') }}&gt;/nginx</n-text>{{ $t('，选中后即切换使用。下载源在版本下拉页脚「配置下载源」里修改。官方包内建 stream 模块（') }}<n-text code>--with-stream</n-text>{{ $t('），不需要') }} <n-text code>load_module</n-text>{{ $t('；系统 apt 版仍按动态模块加载。') }}<n-text strong>{{ $t('切换版本会重启 nginx') }}</n-text>{{ $t('，若当前正通过内置 nginx 访问面板，连接会短暂中断后自动恢复。') }}</n-el>
             </n-el>
 
             <n-el class="sub-title">{{ $t('配置生成与回滚') }}</n-el>
             <n-el tag="ul" class="list">
-              <n-el tag="li">{{ $t('配置完全由页面上的结构化字段生成（不接受整段原始 nginx.conf 编辑），写入') }} <n-text code>&lt;DATA_DIR&gt;/nginx/nginx.conf</n-text>{{ $t('（0600，保留') }} <n-text code>nginx.conf.bak</n-text>{{ $t('），日志在') }} <n-text code>&lt;DATA_DIR&gt;/nginx/logs/</n-text>。</n-el>
+              <n-el tag="li">{{ $t('配置完全由页面上的结构化字段生成（不接受整段原始 nginx.conf 编辑），写入') }} <n-text code>&lt;DATA_DIR&gt;/nginx/nginx.conf</n-text>{{ $t('（0600，保留') }} <n-text code>nginx.conf.bak</n-text>{{ $t('），日志在') }} <n-text code>&lt;DATA_DIR&gt;/nginx/logs/</n-text>{{ $t('。') }}</n-el>
               <n-el tag="li">{{ $t('保存站点 / 端口代理 / HTTP 端口 / 开关时：生成临时配置 →') }} <n-text code>nginx -t</n-text> {{ $t('校验 → 备份旧文件并原子替换 →') }} <n-text strong>{{ $t('对运行中的 nginx 发送 SIGHUP 平滑重载') }}</n-text>{{ $t('（只替换 worker，旧 worker 把在途请求处理完再退出，因此通过内置 nginx 打开面板时保存配置不会把这次请求切断；只有首次启动、进程已退出或重载失败时才启动新进程）；任一步失败都会回滚到上一份配置与上一个进程，接口返回错误，数据库里的本次修改也会恢复。') }}</n-el>
               <n-el tag="li">{{ $t('注意：') }}<n-text strong>{{ $t('停用内置 nginx') }}</n-text>{{ $t('、修改 HTTP 监听端口或「重启 Nginx」时仍需要切换入口 / 监听（端口变化时 frpc 会随后改指向新端口），如果当前页面正是经由被停用的 nginx 访问，保存后连接会短暂中断属于正常现象，稍候用新地址 / 8100 端口重新打开即可。') }}</n-el>
               <n-el tag="li">{{ $t('nginx 进程由守护任务看管：意外退出会按指数退避（500ms → 30s）自动重启；「应用配置」「重启 Nginx」和状态（版本、PID、最近应用、最近退出、重启次数）都在同一个卡片里。') }}</n-el>
@@ -950,10 +962,10 @@ onUnmounted(() => {
           <n-card>
             <n-el class="sub-title">{{ $t('Docker 快速开始（直接运行镜像）') }}</n-el>
             <n-el tag="pre" class="code">cp .env.example .env &amp;&amp; chmod 600 .env
-openssl rand -hex 32        # 填到 SESSION_SECRET
+openssl rand -hex 32        # {{ $t('填到 SESSION_SECRET') }}
 docker build -t frpcert:latest .
-read -s "?管理员密码: " PW; printf %s "$PW" | docker run --rm -i frpcert:latest hash-password
-# 把输出填到 ADMIN_PASSWORD（形如 {argon2}$argon2id$...）；启动后在「系统设置 → 云平台 API 凭证」填写云平台密钥
+read -s "?{{ $t('管理员密码') }}: " PW; printf %s "$PW" | docker run --rm -i frpcert:latest hash-password
+# {{ $t('把输出填到 ADMIN_PASSWORD（形如') }} {argon2}$argon2id$...{{ $t('）；启动后在「系统设置 → 云平台 API 凭证」填写云平台密钥') }}
 ./deploy.sh</n-el>
             <n-el tag="ul" class="list">
               <n-el tag="li">{{ $t('管理页默认监听') }} <n-text code>0.0.0.0:8100</n-text>{{ $t('，请用宿主机防火墙限制为内网访问，不要通过 frpc 暴露到公网。') }}</n-el>
@@ -971,9 +983,9 @@ read -s "?管理员密码: " PW; printf %s "$PW" | docker run --rm -i frpcert:la
             <n-el tag="pre" class="code"># .env
 BASE_PATH=/frpcert
 
-# nginx：同一个二级域名按路径分流
+# nginx{{ $t('：同一个二级域名按路径分流') }}
 location /frpcert/ {
-    proxy_pass http://127.0.0.1:8100;      # 注意：结尾不要加 /
+    proxy_pass http://127.0.0.1:8100;      # {{ $t('注意：结尾不要加 /') }}
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -1067,8 +1079,8 @@ location /other-app/ {
               <n-el tag="li">{{ $t('数据目录启动时收紧为 0700，私钥 / ACME 账户文件 /') }} <n-text code>frpc.toml</n-text> {{ $t('及其备份为 0600。') }}</n-el>
               <n-el tag="li">{{ $t('所有非 GET 的接口请求都要带') }} <n-text code>X-CSRF-Token</n-text>{{ $t('；会话是 HttpOnly + SameSite=Lax 的签名 Cookie。') }}</n-el>
               <n-el tag="li">{{ $t('登录失败 5 次会限速锁定 5 分钟。') }}</n-el>
-              <n-el tag="li">{{ $t('frps token 只写不读；私钥不通过任何接口返回；frpc 输出里的 token 会脱敏为') }} <n-text code>&lt;redacted&gt;</n-text>。</n-el>
-              <n-el tag="li">{{ $t('配置不会未经') }} <n-text code>frpc verify</n-text> {{ $t('就替换；启动失败会自动回滚到') }} <n-text code>.bak</n-text>。</n-el>
+              <n-el tag="li">{{ $t('frps token 只写不读；私钥不通过任何接口返回；frpc 输出里的 token 会脱敏为') }} <n-text code>&lt;redacted&gt;</n-text>{{ $t('。') }}</n-el>
+              <n-el tag="li">{{ $t('配置不会未经') }} <n-text code>frpc verify</n-text> {{ $t('就替换；启动失败会自动回滚到') }} <n-text code>.bak</n-text>{{ $t('。') }}</n-el>
             </n-el>
           </n-card>
         </n-el>

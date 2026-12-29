@@ -191,6 +191,7 @@
 | `v0.2.0` | 规范化与工程门禁：rustfmt、CI（fmt / clippy / test / 前端构建）、HEALTHCHECK、安全响应头、主题 token、视图拆分与组件自动引入 | MINOR | ✅ 2026-12-29 已发布：`master` 发布提交 + 附注标签 `v0.2.0`（`preview` 已同步） |
 | `v0.3.0` | 外观与国际化对齐 EikaBill：主题模式（浅 / 深 / 跟随系统）、8 组主题色 + 自定义色、vue-i18n（zh-CN / en）与界面语言切换、用户菜单外观入口、首屏防闪烁 | MINOR | ✅ 2026-12-29 已发布（`preview` 开发 → `master` 发布提交 + 附注标签 `v0.3.0`） |
 | `v0.3.1` | 侧栏对齐 EikaBill 与移动端适配：抽出 `components/AppSidebar.vue`（品牌 + 菜单 + 底部用户面板/外观菜单），桌面收起态持久化，≤768px 改抽屉导航，弹窗/抽屉窄屏自适应宽度 | PATCH | ✅ 2026-12-29 已发布（`preview` 开发 → `master` 发布提交 + 附注标签 `v0.3.1`） |
+| `v0.3.2` | 帮助页国际化补齐：脚本内静态数据（目录 / 五步上手 / 页面导览 / 证书状态 / 环境变量 / FAQ / 配置引导）改为 `computed` + `t()`，模板残留标点与代码块注释包 `$t`，英文界面零中文残留 | PATCH | ✅ 2026-12-29 已发布（`preview` 开发 → `master` 发布提交 + 附注标签 `v0.3.2`） |
 
 > 版本级别判定（不兼容 → MAJOR；向后兼容新功能 → MINOR；仅修复 → PATCH）见 [`CONTRIBUTING.md`](../CONTRIBUTING.md) §0。
 
